@@ -209,7 +209,8 @@ conditions:
 ```
 
 Grün quittiert wird nur, wenn der Sender eine Antwort erwartet: bei Einzeltasten (die Bridge antwortet) und bei
-Wippen mit Lampen (der Aktor antwortet). Eine Wippe ohne Lampen sendet ihren Wert, ohne zu fragen – keine LED.
+Wippen mit Lampen (der Aktor antwortet). Eine Wippe ohne Lampen sendet ihren Wert, ohne zu fragen – keine LED. „Sender programmieren“ beschreibt alle Wippen
+des Senders, auch die ohne Lampen – so meldet jede Wippe ihre Tastendrücke als Ereignis.
 Für reine HA-Tasten mit LED die Wippe auf **zwei Einzeltasten** mit Aktion **„Nur melden“** stellen und
 **„Sender programmieren“** drücken (danach eine Taste am Sender drücken, um ihn zu wecken). Die Integration legt
 dafür den Blueprint **„eNet Bridge – transmitter single keys“** (kurz/lang je Taste) unter
