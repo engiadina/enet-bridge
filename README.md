@@ -221,7 +221,8 @@ conditions:
 ```
 
 Only buttons that ask for an answer get the green LED: single buttons (the bridge answers) and rockers linked to
-actuators (the actuator answers). A rocker without lights sends its value without asking – no LED. For HA-only
+actuators (the actuator answers). A rocker without lights sends its value without asking – no LED. “Program transmitter” writes every rocker of the
+transmitter, also those without lights, so each rocker reports its presses as an event. For HA-only
 buttons with LED, set the rocker to **two single buttons** with action **“Report only”** and press
 **“Program transmitter”** (then press a button on the transmitter to wake it up). The integration installs the
 blueprint **“eNet Bridge – transmitter single keys”** (short/long press per key) under

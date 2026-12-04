@@ -217,7 +217,7 @@ class Sender:
         raise BridgeError("bad_reply", tr("werkseintrag_fehlt"))
 
     async def write(self, assigned: dict[int, dict[str, Any]]) -> None:
-        rockers = sorted(assigned)  # only the assigned rockers; the others stay as they are
+        rockers = sorted(assigned)  # program() passes every rocker of the transmitter (with_all_rockers)
         lay, dev = self.lay, self.lay.device_obj
         if not lay.single_keys and any(assigned[n]["art"] != "wippe" for n in rockers):
             raise BridgeError("bad_args", tr("keine_einzeltasten", name=self.g["name"]))
@@ -299,8 +299,15 @@ def keys_from(enet_device: dict[str, Any], assigned: dict[int, dict[str, Any]], 
 
 def default_assignment(enet_device: dict[str, Any]) -> dict[int, dict[str, Any]]:
     """New transmitter: rocker 1 (keys 1/2) as a rocker without targets – fits every transmitter (including wall
-    transmitters with only one rocker); the other rockers stay in factory state until they are assigned."""
+    transmitters with only one rocker). Programming adds the other rockers (with_all_rockers)."""
     return {1: {"art": "wippe", "ziele": []}}
+
+
+def with_all_rockers(assigned: dict[int, dict[str, Any]], count: int) -> dict[int, dict[str, Any]]:
+    """Assignment plus every rocker 1…count that is not assigned yet, as a rocker without targets. A rocker left in
+    factory state sends to the factory GAs of an older GA base and has no event entity – after programming every
+    rocker reports its presses to HA, even without lamps."""
+    return {**{n: {"art": "wippe", "ziele": []} for n in range(1, count + 1)}, **assigned}
 
 
 async def _actuator_links(hub: Hub, enet_device: dict[str, Any], old: dict, new: dict, base: int,
@@ -437,6 +444,7 @@ async def program(hub: Hub, enet_device: dict[str, Any], assigned: dict[int, dic
         raise BridgeError("laeuft", tr("programmierung_laeuft"))
     hub.senders_active.add(enet_device["sn"])
     async_dispatcher_send(hub.hass, hub.signal(f"sender_aktiv_{enet_device['sn']}"))  # lock buttons
+    assigned = with_all_rockers(assigned or assignment(enet_device), rocker_count(hub, enet_device))
     try:
         await _program(hub, enet_device, assigned, after_pairing, all_actuators)
     except BridgeError as err:
