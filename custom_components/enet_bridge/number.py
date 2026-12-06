@@ -26,7 +26,7 @@ class EnetParamNumber(EnetParamEntity, NumberEntity):
         super().__init__(hub, param_group, param)
         t = param.typ
         self._attr_native_unit_of_measurement = UNITS.get(t.get("einheit", ""), t.get("einheit") or None)
-        self._attr_mode = NumberMode.SLIDER if t.get("einheit") == "%" else NumberMode.BOX
+        self._attr_mode = NumberMode.BOX  # typed value: a slider cannot hit small levels such as 3 %
 
     # range from the current value type: it can depend on another parameter (slat time: 0 for SHUTTER)
     @property
