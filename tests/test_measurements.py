@@ -104,3 +104,14 @@ def test_is_measuring_device() -> None:
     assert measurements.is_measuring_device({"rolle": "sensor", "kanaele": [{"art": "energie"}]})
     assert measurements.is_measuring_device({"rolle": "aktor", "kanaele": [{"art": "bewegung"}, {"art": "schalten"}]})
     assert not measurements.is_measuring_device({"rolle": "aktor", "kanaele": [{"art": "schalten"}]})
+
+
+def test_untested_marking():
+    """DA4R is tested (issue #43); SJAR only in switching mode, its blind mode stays untested."""
+    from custom_components.enet_bridge.measurements import untested
+
+    assert not untested({"typ": "DVT_DA4R", "kanaele": [{"nr": 1, "art": "dimmen"}]})
+    assert not untested({"typ": "DVT_SJAR", "kanaele": [{"nr": 1, "art": "schalten"}, {"nr": 2, "art": "schalten"}]})
+    assert untested({"typ": "DVT_SJAR", "kanaele": [{"nr": 1, "art": "jalousie"}, {"nr": 2, "art": "schalten"}]})
+    assert untested({"typ": "DVT_JA1R"})
+    assert not untested({"typ": "DVT_SA1M"})

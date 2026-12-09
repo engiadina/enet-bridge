@@ -100,6 +100,7 @@ Tested in two installations:
 | Transmitters | Wall transmitter 3-gang (WS3BG), hand-held transmitter 4-gang (HS4); the other Gira and Jung wall and hand-held transmitters (1–4 rockers, e.g. 5331, 5350–5354, Jung FM 4001–4004 M, FM.. 5001–5004 M) are programmed the same way |
 | Blind/shutter actuators | Mini (5427 00): up/down/stop, position, slats, travel time measurement, rocker of a transmitter |
 | Sensors | Sun/twilight sensor (SF1S, Jung FM FS 1 S) |
+| DIN-rail actuators (confirmed by a user, [#43](https://github.com/engiadina/enet-bridge/issues/43)) | Switching actuator 8-gang (5435 00, Jung FM AS 816 REG) in switching mode, dimming actuator 4-gang (5431 00, Jung FM UD 420250 REG) |
 
 **Implemented from the manufacturer catalogue, not yet tested on a device** – shown in Home Assistant with
 "(untested)" in the model name. If you have one of these, please report whether it works (an issue with the
@@ -107,11 +108,11 @@ Tested in two installations:
 
 | Type | Devices | In Home Assistant |
 |---|---|---|
-| Other blind/shutter actuators (same channel type as the tested Mini 5427 00) | DIN-rail 1-gang (5437 00) and 4-gang (5435 00), System 2000 insert (5491) | cover: up/down/stop, position, slats |
+| Other blind/shutter actuators (same channel type as the tested Mini 5427 00) | DIN-rail 1-gang (5437 00) and 4-gang (5435 00 in blind mode), System 2000 insert (5491) | cover: up/down/stop, position, slats |
 | Energy sensors | Mini (5471 00), intermediate plug (5472 02), DIN-rail 4-gang (5473 00) | voltage, current, active/reactive/apparent power, energy (energy dashboard) |
 | Motion detector | Jung FMDW360WW | motion, illuminance |
 | Repeater | intermediate plug (5321 02) | signal, last message |
-| DIN-rail switching/dimming modules | 5430 00, 5431 00, 5433 00 | like the Mini actuators |
+| DIN-rail switching/dimming modules | 5430 00, 5433 00 | like the Mini actuators |
 | Other dimming actuators (same channel type as the tested Mini dimmer) | System 2000 switching/dimming top unit (5490), 1–10 V control unit Mini (5421 00) | dimmable light |
 | Universal transmitter | 2-gang Mini (5453 00) – rocker mode only | rocker as event |
 | Steinel motion detectors with light output | sensIQ eNet, XLED PRO eNet (Square/Wide) – XLED PRO and sensIQ v2: pairing needs the product number of a real device (please report it), import from a server export works | light (XLED PRO: main and base light), motion, illuminance |
