@@ -63,6 +63,10 @@
         "data": {
           "port": "Stick",
           "bestaetigt": "Z-Wave auf diesem Stick geht verloren – trotzdem umrüsten"
+        },
+        "data_description": {
+          "port": "Der Stick, wie er unter /dev/serial/by-id erscheint („Nabu_Casa_ZWA-2_…“). Nach dem Umrüsten heißt er „eNet_Bridge_…“.",
+          "bestaetigt": "Pflicht: Die Z-Wave-Netzdaten auf dem Stick werden überschrieben. Den Stick vorher aus Z-Wave JS entfernen."
         }
       }
     },

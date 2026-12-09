@@ -49,7 +49,7 @@ from homeassistant.helpers.selector import (
 from . import firmware, pair, iex, sender, zwa2
 from .installation import load_file, new_installation
 from .bridge import BridgeError, foreign_radio, list_ports, network_port, port_opens
-from .const import CONF_INSTALLATION, CONF_INSTALLATION_DATA, CONF_PORT, DEFAULT_INSTALLATION, DOMAIN
+from .const import CONF_BRIDGE_ID, CONF_INSTALLATION, CONF_INSTALLATION_DATA, CONF_PORT, DEFAULT_INSTALLATION, DOMAIN
 from . import texts
 from .texts import tr
 
@@ -99,9 +99,17 @@ class EnetConfigFlow(ConfigFlow, domain=DOMAIN):
         if zwa2.is_original(port):
             self._zwa2_port = port
             return await self.async_step_zwa2()
-        if zwa2.is_ours(port) and not self._async_current_entries(include_ignore=False):
-            self._preset_port = port  # a running installation changes its port via "Reconfigure"
-            return await self.async_step_user()
+        if zwa2.is_ours(port):
+            # A known bridge on a new port (e.g. after converting or another USB socket): follow it. The bridge
+            # reports its MAC as "id" in the hello; the USB serial number of the stick is the same MAC.
+            mac = (zwa2.mac_of(port) or "").lower()
+            for entry in self._async_current_entries(include_ignore=False):
+                if mac and entry.data.get(CONF_BRIDGE_ID) == mac:
+                    return self.async_update_reload_and_abort(entry, data_updates={CONF_PORT: port},
+                                                              reason="already_configured")
+            if not self._async_current_entries(include_ignore=False):
+                self._preset_port = port
+                return await self.async_step_user()
         return self.async_abort(reason="not_supported")
 
     async def async_step_zwa2(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

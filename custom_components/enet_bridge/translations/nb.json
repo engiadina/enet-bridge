@@ -63,6 +63,10 @@
         "data": {
           "port": "Pinne",
           "bestaetigt": "Z-Wave på denne pinnen går tapt – gjør om likevel"
+        },
+        "data_description": {
+          "port": "Pinnen slik den vises under /dev/serial/by-id («Nabu_Casa_ZWA-2_…»). Etter ombyggingen heter den «eNet_Bridge_…».",
+          "bestaetigt": "Påkrevd: Z-Wave-nettverksdataene på pinnen overskrives. Fjern pinnen fra Z-Wave JS først."
         }
       }
     },

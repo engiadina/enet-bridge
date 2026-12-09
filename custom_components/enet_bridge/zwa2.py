@@ -23,6 +23,11 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+try:
+    from .texts import tr
+except ImportError:  # loaded without the package (tests)
+    from texts import tr  # type: ignore[no-redef]
+
 _LOGGER = logging.getLogger(__name__)
 
 BY_ID = "/dev/serial/by-id"
@@ -75,7 +80,7 @@ def find_port(kind: str, mac: str, timeout: float = 15.0) -> str:
             if kind in _name(p) and mac_of(p) == mac:
                 return p
         if time.monotonic() >= deadline:
-            raise RuntimeError(f"ZWA-2 {mac} did not appear as {kind}")
+            raise RuntimeError(tr("zwa2_nicht_gefunden", mac=mac, modus=kind))
         time.sleep(0.25)
 
 
@@ -112,9 +117,9 @@ def xmodem_send(ser, data: bytes, progress: Callable[[float], None] | None = Non
         if c and c[0] == CRC_REQ:
             break
         if c and c[0] == CAN:
-            raise RuntimeError("XMODEM: cancelled by the receiver")
+            raise RuntimeError(tr("zwa2_xmodem_abbruch", block=0))
         if time.monotonic() >= deadline:
-            raise RuntimeError("XMODEM: receiver not ready")
+            raise RuntimeError(tr("zwa2_xmodem_bereit"))
     blocks = [data[i:i + BLOCK] for i in range(0, len(data), BLOCK)] or [b""]
     for n, chunk in enumerate(blocks, start=1):
         chunk = chunk.ljust(BLOCK, b"\xff")
@@ -126,9 +131,9 @@ def xmodem_send(ser, data: bytes, progress: Callable[[float], None] | None = Non
             if r and r[0] == ACK:
                 break
             if r and r[0] == CAN:
-                raise RuntimeError(f"XMODEM: cancelled at block {n}")
+                raise RuntimeError(tr("zwa2_xmodem_abbruch", block=n))
         else:
-            raise RuntimeError(f"XMODEM: block {n} not acknowledged")
+            raise RuntimeError(tr("zwa2_xmodem_block", block=n))
         if progress:
             progress(n / len(blocks))
     for _attempt in range(10):
@@ -136,7 +141,7 @@ def xmodem_send(ser, data: bytes, progress: Callable[[float], None] | None = Non
         r = ser.read(1)
         if r and r[0] == ACK:
             return
-    raise RuntimeError("XMODEM: end not acknowledged")
+    raise RuntimeError(tr("zwa2_xmodem_block", block="EOT"))
 
 
 def _read_until(ser, marker: bytes, timeout: float) -> bytes:
@@ -146,7 +151,8 @@ def _read_until(ser, marker: bytes, timeout: float) -> bytes:
         buf += ser.read(64)
         if marker in buf:
             return buf
-    raise RuntimeError(f"radio chip bootloader: {marker!r} not received ({buf[-80:]!r})")
+    _LOGGER.debug("ZWA-2 bootloader: %r not received, got %r", marker, buf[-80:])
+    raise RuntimeError(tr("zwa2_bootloader_stumm"))
 
 
 def flash_radio(port: str, gbl: bytes, progress: Callable[[float], None] | None = None) -> None:
@@ -164,12 +170,13 @@ def flash_radio(port: str, gbl: bytes, progress: Callable[[float], None] | None 
         xmodem_send(ser, gbl, progress)
         status = _read_until(ser, b"Serial upload ", 10) + ser.read(16)
         if b"Serial upload complete" not in status:
-            raise RuntimeError(f"radio chip bootloader rejected the firmware ({status[-60:]!r})")
+            _LOGGER.debug("ZWA-2 bootloader upload status: %r", status[-60:])
+            raise RuntimeError(tr("zwa2_abgelehnt"))
         ser.write(b"\n3")
         _read_until(ser, b"BL > ", 5)
         ser.write(b"2")  # run; if the menu comes back, the firmware did not start
         if b"BL > " in ser.read(200):
-            raise RuntimeError("radio chip: firmware does not start")
+            raise RuntimeError(tr("zwa2_startet_nicht"))
     command(port, b"RZ")  # our bridge firmware: back from pass-through to the modem driver
 
 
@@ -182,7 +189,7 @@ def flash_esp(port: str, image: tuple[tuple[str, Path], ...], erase_nvs: bool = 
 
     mac = mac_of(port)
     if not mac:
-        raise RuntimeError(f"{port}: not a ZWA-2 (no MAC in the name)")
+        raise RuntimeError(tr("zwa2_kein_stick", port=port))
     command(port, b"BE")
     rom = find_port(ROM_NAME, mac)
     if erase_nvs:  # converting: the Nabu Casa firmware leaves its own NVS data
@@ -202,4 +209,4 @@ def _esptool(esptool, argv: list[str]) -> None:
         esptool.main(argv)
     except SystemExit as err:
         if err.code not in (0, None):
-            raise RuntimeError(f"esptool exited with {err.code}") from err
+            raise RuntimeError(tr("esptool_ende", rc=err.code)) from err

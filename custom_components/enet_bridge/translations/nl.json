@@ -63,6 +63,10 @@
         "data": {
           "port": "Stick",
           "bestaetigt": "Z-Wave op deze stick gaat verloren – toch ombouwen"
+        },
+        "data_description": {
+          "port": "De stick zoals hij onder /dev/serial/by-id verschijnt (\"Nabu_Casa_ZWA-2_…\"). Na het ombouwen heet hij \"eNet_Bridge_…\".",
+          "bestaetigt": "Verplicht: de Z-Wave-netwerkgegevens op de stick worden overschreven. Verwijder de stick eerst uit Z-Wave JS."
         }
       }
     },

@@ -134,6 +134,9 @@ Zwei Wege, beide per USB am Home-Assistant-Rechner und mit derselben Firmware:
   [Magnus Nordseth](https://github.com/mnordseth), der ihn gefunden hat.
 - **Selbst bauen:** Seeed **XIAO ESP32-C6** + CC1101-Modul für 868 MHz (7 Drähte) + 868-MHz-Antenne, Teile
   ≈ 20–30 €.
+- **Experimentell: Home Assistant Connect ZWA-2** (der Z-Wave-Stick von Nabu Casa) – sein 868-MHz-Funkchip spricht mit
+  unserer Firmware eNet. Die Integration rüstet den Stick um (Z-Wave darauf geht verloren); siehe
+  [docs/HARDWARE.md](docs/HARDWARE.md#home-assistant-connect-zwa-2-experimental) (Englisch).
 
 Am XIAO blinkt eine externe LED an Pin D0 bei Funkverkehr – die eigene LED des XIAO wird nicht genutzt. Der CUL32 zeigt den Funkverkehr mit seiner blauen LED.
 

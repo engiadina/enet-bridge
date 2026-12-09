@@ -63,6 +63,10 @@
         "data": {
           "port": "Stick",
           "bestaetigt": "Z-Wave on this stick is lost – convert anyway"
+        },
+        "data_description": {
+          "port": "The stick as it appears under /dev/serial/by-id (\"Nabu_Casa_ZWA-2_…\"). After converting it appears as \"eNet_Bridge_…\".",
+          "bestaetigt": "Required: the Z-Wave network data on the stick is overwritten. Remove the stick from Z-Wave JS first."
         }
       }
     },

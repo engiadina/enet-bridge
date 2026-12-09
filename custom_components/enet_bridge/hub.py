@@ -24,7 +24,7 @@ from homeassistant.util import dt as dt_util
 
 from . import esp_config, firmware, layouts, versions
 from .bridge import Bridge, BridgeError, foreign_radio, network_port
-from .const import CONF_PORT, KIND_DIMMER, KIND_BLIND, KIND_SWITCH, KIND_KEY, KIND_ROCKER, DOMAIN, SENSOR_TYPES
+from .const import CONF_BRIDGE_ID, CONF_PORT, KIND_DIMMER, KIND_BLIND, KIND_SWITCH, KIND_KEY, KIND_ROCKER, DOMAIN, SENSOR_TYPES
 from .installation import InstallationStore
 from .params import NOT_FOR_TYPE, Param, ParamStore, dpt9_decode
 from .ha_scenes import HaScenes
@@ -1087,6 +1087,7 @@ class Hub:
                 return
             _LOGGER.info("eNet bridge connected: firmware %s, protocol %s, configuration %s",
                          info.get("fw"), info.get("proto"), info.get("config"))
+            self._remember_bridge_id(info.get("id"))
             self._device_versions(info)
             async_dispatcher_send(self.hass, self.signal("bridge"))
             if not self.radio.get("ok"):
@@ -1202,6 +1203,12 @@ class Hub:
         radio = info.get("radio", {})
         running = radio.get("modem") if radio.get("ok") else None
         return firmware.version_tuple(running) < firmware.version_tuple(self.modem_bundle)
+
+    def _remember_bridge_id(self, bridge_id: str | None) -> None:
+        """Keep the MAC of the bridge in the entry: USB discovery recognises the bridge on a new port by it."""
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        if entry is not None and bridge_id and entry.data.get(CONF_BRIDGE_ID) != bridge_id.lower():
+            self.hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_BRIDGE_ID: bridge_id.lower()})
 
     def _move_port(self, port: str) -> None:
         """The bridge now answers on another port (ZWA-2 re-enumerated): use it and store it in the entry."""

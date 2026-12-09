@@ -134,6 +134,9 @@ Two ways, both connected by USB to the Home Assistant host and running the same 
   [Magnus Nordseth](https://github.com/mnordseth) for finding it.
 - **Build it yourself:** Seeed **XIAO ESP32-C6** + CC1101 868 MHz module (7 wires) + 868 MHz antenna, parts
   ≈ 20–30 €.
+- **Experimental: Home Assistant Connect ZWA-2** (Nabu Casa's Z-Wave stick) – its 868 MHz radio chip runs eNet with
+  our firmware. The integration converts the stick (Z-Wave on it is lost); see
+  [docs/HARDWARE.md](docs/HARDWARE.md#home-assistant-connect-zwa-2-experimental).
 
 On the XIAO an external LED at pin D0 flashes on radio traffic – its own LED is not used. The CUL32 shows radio traffic with its blue LED.
 
