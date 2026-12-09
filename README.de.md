@@ -173,6 +173,30 @@ authentisiert – wer den Port erreicht, steuert die eNet-Anlage. Daher nur in e
 den Port auf den Home-Assistant-Rechner beschränken. Firmware lässt sich über das Netz nicht installieren; die Bridge
 am Rechner flashen, an dem sie angeschlossen ist.
 
+**Felder der Einrichtung**
+
+| Feld | Bei | Bedeutung |
+| --- | --- | --- |
+| Projekt-Export (.iex) | Export | Die Datei aus dem Projekt-Export des eNet Servers (ohne Verschlüsselung). |
+| eNet Server ist ausgeschaltet | Export | Aus (Standard): Die Bridge startet mit „Nur mithören“ und sendet nichts. An: Sie übernimmt sofort. |
+| Anlagendatei | bestehende Datei | Pfad auf dem Home-Assistant-Rechner, z. B. `/config/enet/anlage.json`; wird einmal übernommen. |
+| Port der Bridge | alle drei | USB-Gerät der Bridge (`/dev/serial/by-id/…`) oder `socket://host:port` / `rfc2217://host:port`. Funkmodule anderer Integrationen werden nicht angeboten; der Port wird zur Prüfung einmal geöffnet. |
+
+Den Port kann man später ändern, ohne etwas zu verlieren: *⋮ → Neu konfigurieren*.
+
+**Konfigurieren** (Knopf *Konfigurieren* der Integration) bietet zwei Dialoge:
+
+- **Sender konfigurieren** – einen Hand- oder Wandsender wählen, dann je Wippe die **Betriebsart** (*Wippe*: schaltet
+  und dimmt die gewählten Lampen direkt; *Einzeltasten*: jede Taste meldet sich bei der Bridge) und danach die
+  **Belegung**: eNet-Aktoren und Home-Assistant-Lampen je Wippe bzw. die Aktion jeder Einzeltaste (eNet-Szene,
+  Bridge-Szene oder nur ein Ereignis für Automationen). Ändern sich Betriebsart oder Lampen, wird der Sender danach
+  programmiert – auf Aufforderung eine Taste am Sender drücken.
+- **Gerät entfernen** – ein Gerät wählen; der Dialog zeigt, was sonst betroffen ist (Verknüpfungen in Aktoren und
+  Sendern, Szenen), nach dem Bestätigen wird das Gerät auf Werkszustand zurückgesetzt und entfernt.
+
+**Gerät hinzufügen** („+“ an der Integration) fragt optional nach **Name** und **Bereich** und sucht dann 2 Minuten
+nach einem Gerät im Lernmodus.
+
 ### Umstieg vom eNet Server
 
 1. Vollständiges Home-Assistant-Backup anlegen.

@@ -10,6 +10,9 @@ from . import EnetConfigEntry
 from .entity import EnetParamEntity, param_entities
 from .visibility import filtered
 
+# Commands go through the bridge, which queues and repeats them itself: no limit here (like before)
+PARALLEL_UPDATES = 0
+
 UNITS = {"%": PERCENTAGE, "s": UnitOfTime.SECONDS, "ms": UnitOfTime.MILLISECONDS, "h": UnitOfTime.HOURS,
              "Lux": LIGHT_LUX, "V": UnitOfElectricPotential.VOLT}
 

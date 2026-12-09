@@ -12,6 +12,7 @@ import json
 import logging
 import time
 from dataclasses import dataclass, field
+from collections.abc import Callable
 from typing import Any
 
 from homeassistant.components.logbook import async_log_entry
@@ -198,6 +199,7 @@ class Hub:
     _sync_task: asyncio.Task | None = None
     _cal_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     _tracking_task: asyncio.Task | None = None
+    _real_server_timer: Callable[[], None] | None = None  # redraw once the real server went quiet
     calibrations: dict[str, Any] = field(default_factory=dict)  # blind key → calibration.Calibration (hass.data)
     added: set[str] = field(default_factory=set)  # unique IDs of the entities created at this setup (visibility.py)
     _tracked_at: float = 0.0  # time.monotonic() of the last tracking adjustment
@@ -1051,6 +1053,13 @@ class Hub:
             self._sync_task.cancel()
         if self._tracking_task:
             self._tracking_task.cancel()
+        if self._real_server_timer:
+            self._real_server_timer()
+            self._real_server_timer = None
+        for z in self.state_.values():  # blinds: pending motion checks
+            if z.watch is not None:
+                z.watch()
+                z.watch = None
         await self.hass.async_add_executor_job(self.bridge.stop)
 
     def _schedule_sync(self, delay: float) -> None:
@@ -1448,7 +1457,9 @@ class Hub:
                                 "Switch off the server or the bridge's \"Server functions\"")
             self.real_server_time = dt_util.now()
             async_dispatcher_send(self.hass, self.signal("bridge"))
-            async_call_later(self.hass, REAL_SERVER_S + 1, self._redraw_bridge)
+            if self._real_server_timer:
+                self._real_server_timer()
+            self._real_server_timer = async_call_later(self.hass, REAL_SERVER_S + 1, self._redraw_bridge)
         elif ev == "error":
             _LOGGER.warning("Bridge reports an error: %s", msg)
 
