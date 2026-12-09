@@ -82,10 +82,10 @@ class Calibration:
 
     def _log(self, text: str) -> None:
         """Activity list of the device (logbook.py: an entry of the device, not of one of its buttons)."""
-        from . import channel_info, device_id_for
+        from . import channel_info, device_id_for, device_info
 
         g = self.channel.enet_device
-        ident = next(iter(channel_info(self.hub, self.channel)["identifiers"]))
+        ident = next(iter(device_info.as_dict(channel_info(self.hub, self.channel))["identifiers"]))
         self.hub.hass.bus.async_fire(EVENT_DEVICE_MESSAGE, {"device_id": device_id_for(self.hub, ident),
                                                              "name": g["name"], "message": text})
 

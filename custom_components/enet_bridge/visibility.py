@@ -17,6 +17,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 
+from . import device_info
 from .const import DOMAIN
 
 if TYPE_CHECKING:
@@ -29,7 +30,7 @@ SAVED_FIELDS = ("name", "icon", "area_id", "labels", "aliases", "hidden_by", "di
 
 def device_sn(entity: Any) -> str | None:
     """SN of the eNet device an entity belongs to (from its device identifier "SN" or "SN_channel")."""
-    info = getattr(entity, "_attr_device_info", None) or {}
+    info = device_info.as_dict(getattr(entity, "_attr_device_info", None))
     for domain, ident in info.get("identifiers") or ():
         if domain == DOMAIN:
             return str(ident).split("_")[0]
