@@ -34,6 +34,7 @@ class BridgeSim:
         self.silent: set[str] = set()   # IAs of actuators that do not answer (result timeout)
         self.nack: dict[str, int] = {}  # IA → return code of a negative acknowledgement
         self.values: dict[tuple, str] = {}  # (ia, obj, pid, start) → hex value for prop_read / fp_read
+        self.links: dict[tuple[str, int], dict[int, list[str]]] = {}  # (ia, obj) → GO → link table entries (hex)
         self.commands: list[dict[str, Any]] = []
         self.rssi = -60
         self.port: FakeSerial | None = None
@@ -182,6 +183,15 @@ class BridgeSim:
                             start=cmd.get("start"))
 
     def _cmd_fp_read(self, cid: int, cmd: dict[str, Any]) -> list[dict[str, Any]]:
+        if cmd.get("pid") == 63 and (cmd.get("ia"), cmd.get("obj")) in self.links:  # link table: 00 00 GO idx
+            data = bytes.fromhex(cmd.get("data", ""))
+            table = self.links[(cmd["ia"], cmd["obj"])]
+            go, idx = data[2], data[3]
+            entries = table.get(go, [])
+            if idx < len(entries):
+                return self._result(cid, cmd, type="fp_read", obj=cmd["obj"], pid=63, value=entries[idx])
+            return [self._ok(cid), {"ev": "result", "id": cid, "ok": False, "ia": cmd["ia"], "err": "nack", "rc": 255,
+                                    "type": "fp_read", "tries": 1}]
         key = (cmd.get("ia"), cmd.get("obj"), cmd.get("pid"), cmd.get("data"))
         if key in self.values:
             return self._result(cid, cmd, type="fp_read", obj=cmd.get("obj"), pid=cmd.get("pid"),

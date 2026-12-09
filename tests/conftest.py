@@ -113,6 +113,11 @@ def flash(sim: BridgeSim) -> Generator[MagicMock]:
 async def setup_entry(hass: HomeAssistant, port: str, sim: BridgeSim, installation: dict | None = None,
                       wait_sync: bool = True) -> MockConfigEntry:
     """Set up the integration with an installation against the simulated bridge, optionally until synchronised."""
+    # own config directory per test: the integration writes scenes.yaml and blueprints there (HA's shared test
+    # directory would carry them into the next test)
+    config_dir = Path(port).parent / "config"
+    config_dir.mkdir(exist_ok=True)
+    hass.config.config_dir = str(config_dir)
     entry = MockConfigEntry(domain=DOMAIN, unique_id="000a12345678", title="eNet 000a12345678",
                             data={CONF_PORT: port, CONF_INSTALLATION_DATA: installation or make_installation()})
     entry.add_to_hass(hass)
