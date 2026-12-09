@@ -92,21 +92,29 @@ def _rockers(enet_device: dict[str, Any]) -> dict[int, list[str]] | None:
     return out
 
 
+def _scene(s: Any) -> tuple[str, int, int | None, list[str]]:
+    """(name, GA, status GA, member keys "ia/ch") of a scene: SceneDef (scenes.py) or installation dict, whose
+    "mitglieder" are {"ia", "ch"} (anlage.json) or already keys."""
+    if hasattr(s, "members"):
+        return s.name, s.ga, s.ga_status, list(s.members)
+    d = s if isinstance(s, dict) else vars(s)
+    members = [m if isinstance(m, str) else f"{m['ia']}/{m['ch']}" for m in d.get("mitglieder", [])]
+    return d["name"], d["ga"], d.get("ga_status"), members
+
+
 def evaluate(installation: dict[str, Any], scenes: Iterable[Any], key: str, link: Link) -> tuple[str, dict[str, Any]]:
     """(Kind, details: grund, szene, sender, wippe) of a link-table entry of channel key ("ia/ch").
-    scenes: objects or dicts with name, ga, ga_status, mitglieder."""
+    scenes: SceneDef objects or installation dicts (name, ga, ga_status, mitglieder)."""
     if link.typ == 1:
         return "werk", {}
     gos = channel_gos(installation, key)
     if link.sn == installation["server"]["sn"]:
         hits = []
-        for s in scenes:
-            s = s if isinstance(s, dict) else vars(s)
-            if (link.go == gos[0] and link.ga == s["ga"]) or \
-                    (link.go == gos[1] and link.ga == s.get("ga_status")):
-                if key in s["mitglieder"]:
-                    return "szene", {"szene": s["name"]}
-                hits.append(s["name"])
+        for name, ga, ga_status, members in map(_scene, scenes):
+            if (link.go == gos[0] and link.ga == ga) or (link.go == gos[1] and link.ga == ga_status):
+                if key in members:
+                    return "szene", {"szene": name}
+                hits.append(name)
         return "alt", ({"grund": "szene_ohne_kanal", "szene": ", ".join(hits)} if hits
                       else {"grund": "keine_szene"})
     g = next((g for g in installation["geraete"] if g["sn"] == link.sn), None)
