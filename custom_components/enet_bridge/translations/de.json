@@ -508,7 +508,6 @@
   "issues": {
     "antwortet_nicht": {
       "title": "eNet: {name} antwortet nicht",
-      "description": "{name} ({ia}, Seriennummer {sn}) steht in der Anlage, antwortet aber nicht. Mögliche Ursachen: Gerät ohne Strom, außer Funkreichweite, ausgebaut oder getauscht (ein neues Gerät hat eine andere Seriennummer und muss neu eingelernt werden).",
       "fix_flow": {
         "step": {
           "init": {
@@ -516,7 +515,8 @@
             "menu_options": {
               "erneut": "Erneut abfragen",
               "entfernen": "Aus der Anlage nehmen"
-            }
+            },
+            "description": "{name} ({ia}, Seriennummer {sn}) steht in der Anlage, antwortet aber nicht. Mögliche Ursachen: Gerät ohne Strom, außer Funkreichweite, ausgebaut oder getauscht (ein neues Gerät hat eine andere Seriennummer und muss neu eingelernt werden)."
           },
           "entfernen": {
             "title": "{name} entfernen",
@@ -539,12 +539,11 @@
     },
     "szenen_links_fehlen": {
       "title": "eNet: Szenen-Verknüpfungen fehlen",
-      "description": "In {kanaele} fehlen Verknüpfungen für die Szenen {szenen}. Diese Lampen reagieren nicht auf den eNet-Szenenaufruf (Home Assistant schaltet sie dann einzeln nach).",
       "fix_flow": {
         "step": {
           "init": {
             "title": "Szenen-Verknüpfungen anlegen",
-            "description": "Die fehlenden Verknüpfungen werden in die Aktoren geschrieben. Die Aktoren starten dabei kurz neu; eingeschaltete Lampen werden danach wieder eingeschaltet."
+            "description": "In {kanaele} fehlen Verknüpfungen für die Szenen {szenen}. Diese Lampen reagieren nicht auf den eNet-Szenenaufruf (Home Assistant schaltet sie dann einzeln nach).\n\nDie fehlenden Verknüpfungen werden in die Aktoren geschrieben. Die Aktoren starten dabei kurz neu; eingeschaltete Lampen werden danach wieder eingeschaltet."
           }
         },
         "abort": {
@@ -567,7 +566,6 @@
     },
     "links_auffaellig": {
       "title": "eNet: {name} hat unerwartete Verknüpfungen",
-      "description": "In der Link-Tabelle von {name} ({ia}) stehen Einträge, die zu keiner Szene und keiner Wippe der Anlage passen:\n\n{eintraege}\n\nSolche Überbleibsel lassen die Lampe auf Tasten oder Telegramme reagieren, die sie nicht betreffen (z. B. beim Loslassen einer Server-Taste auf einen anderen Wert dimmen). Meist stammen sie aus früheren Belegungen im eNet Server.",
       "fix_flow": {
         "step": {
           "init": {
@@ -575,7 +573,8 @@
             "menu_options": {
               "entfernen": "Verknüpfungen entfernen",
               "behalten": "Behalten (nicht mehr melden)"
-            }
+            },
+            "description": "In der Link-Tabelle von {name} ({ia}) stehen Einträge, die zu keiner Szene und keiner Wippe der Anlage passen:\n\n{eintraege}\n\nSolche Überbleibsel lassen die Lampe auf Tasten oder Telegramme reagieren, die sie nicht betreffen (z. B. beim Loslassen einer Server-Taste auf einen anderen Wert dimmen). Meist stammen sie aus früheren Belegungen im eNet Server."
           },
           "entfernen": {
             "title": "Verknüpfungen aus {name} entfernen",

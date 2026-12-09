@@ -17,6 +17,12 @@ def _hub(hass: HomeAssistant, data: dict[str, Any] | None):
     return getattr(entry, "runtime_data", None) if entry else None
 
 
+def _placeholders(hass: HomeAssistant, issue_id: str, **defaults: str) -> dict[str, str]:
+    """Placeholders of the issue for the first step of its dialog (HA shows that step, not the issue's text)."""
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+    return {**defaults, **((issue.translation_placeholders or {}) if issue else {})}
+
+
 class NotAnswering(RepairsFlow):
     """Actuator does not respond: query again or remove it from the installation."""
 
@@ -31,7 +37,7 @@ class NotAnswering(RepairsFlow):
             return self.async_abort(reason="erledigt")
         self._device = g
         return self.async_show_menu(step_id="init", menu_options=["erneut", "entfernen"],
-                                    description_placeholders={"name": g["name"]})
+                                    description_placeholders={"name": g["name"], "ia": g["ia"], "sn": g["sn"]})
 
     async def async_step_erneut(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         hub, g = _hub(self.hass, self.data), self._device
@@ -64,7 +70,8 @@ class LinksMissing(RepairsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         if user_input is None:
-            return self.async_show_form(step_id="init")
+            return self.async_show_form(step_id="init", description_placeholders=_placeholders(
+                self.hass, self.issue_id, kanaele="", szenen=""))
         hub = _hub(self.hass, self.data)
         if hub is None:
             return self.async_abort(reason="erledigt")
@@ -88,7 +95,8 @@ class LinksSuspicious(RepairsFlow):
             return self.async_abort(reason="erledigt")
         self._device = g
         return self.async_show_menu(step_id="init", menu_options=["entfernen", "behalten"],
-                                    description_placeholders={"name": g["name"]})
+                                    description_placeholders=_placeholders(self.hass, self.issue_id, eintraege="")
+                                    | {"name": g["name"], "ia": g["ia"]})
 
     async def async_step_entfernen(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         if user_input is None:
