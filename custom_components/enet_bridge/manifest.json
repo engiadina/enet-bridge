@@ -16,5 +16,5 @@
   "requirements": [
     "esptool==5.6.0"
   ],
-  "version": "0.16.14"
+  "version": "0.16.15"
 }
