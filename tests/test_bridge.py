@@ -216,3 +216,15 @@ def test_port_helpers(tmp_path) -> None:
         assert list_ports() == ["/dev/serial/by-id/usb-busware-if00"]
     with patch("glob.glob", side_effect=lambda p: ["/dev/ttyACM0"] if "ACM" in p else []):
         assert list_ports() == ["/dev/ttyACM0"]
+
+
+async def test_unplugged_while_writing(hass: HomeAssistant, bridge: Bridge, sim: BridgeSim) -> None:
+    """The stick is pulled out between sending and writing: the caller gets BridgeError, not the serial error."""
+    sim.unplugged = True  # the reader has not noticed yet: the port object still exists
+    with pytest.raises(BridgeError) as err:
+        await bridge.request("poll", ia="0.0.4", ch=1)
+    assert err.value.err == "disconnected"
+    with pytest.raises(BridgeError):
+        await bridge.command("state")
+    sim.unplugged = False
+    await wait_for(hass, lambda: bridge.connected, "reconnected")
