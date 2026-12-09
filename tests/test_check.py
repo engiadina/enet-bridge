@@ -118,3 +118,30 @@ async def test_link_tables_read_once(hass: HomeAssistant, setup_integration, sim
     reads = len([c for c in sim.sent("fp_read") if c["ia"] == "0.0.4"])
     await hub.check.check_links_tables()  # already read: only the stored result is reported (others: unreadable)
     assert len([c for c in sim.sent("fp_read") if c["ia"] == "0.0.4"]) == reads
+
+
+async def test_scene_links_assessed_with_the_hubs_scenes(hass: HomeAssistant, setup_integration,
+                                                         sim: BridgeSim) -> None:
+    """Link tables are assessed against the hub's scene objects (not only installation dicts): an entry of the
+    server for a scene of this channel is a scene link, one for a scene without this channel is a leftover."""
+    hub = setup_integration.runtime_data
+    kitchen = next(k for k in hub.channels_ if k.ia == "0.0.4")
+    dimmer = next(k for k in hub.channels_ if k.ia == "0.0.6")
+    mine = await hub.scenes.create("Kitchen scene", [kitchen])
+    other = await hub.scenes.create("Dimmer scene", [dimmer])
+    srv = hub.installation["server"]["sn"]
+    go = kitchen.go("SC", 0)
+
+    def entry(ga: int) -> str:
+        return (bytes([0]) + bytes.fromhex(srv) + ga.to_bytes(2, "big") + go.to_bytes(2, "big")).hex()
+
+    own = (bytes([1]) + bytes.fromhex(KITCHEN_SN) + bytes([0, 1, 0, 1])).hex()
+    table = {n: [own] for n in range(1, go)}  # the table is read GO by GO up to the first empty one
+    table[go] = [entry(mine.ga), entry(other.ga)]
+    sim.links[("0.0.4", kitchen.obj)] = table
+    g = next(g for g in hub.installation["geraete"] if g["sn"] == KITCHEN_SN)
+    outcome = await hub.check.read_device_links(g)
+    kinds = {e["ga"]: (e["art"], e.get("szene"), e.get("grund")) for e in outcome[kitchen.nr] if e["typ"] != 1}
+    assert kinds[mine.ga] == ("szene", "Kitchen scene", None)
+    assert kinds[other.ga] == ("alt", "Dimmer scene", "szene_ohne_kanal")
+    assert len(g["links"]["auffaellig"]) == 1
