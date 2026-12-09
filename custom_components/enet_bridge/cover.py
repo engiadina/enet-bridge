@@ -36,6 +36,9 @@ from .visibility import filtered
 
 _LOGGER = logging.getLogger(__name__)
 
+# Commands go through the bridge, which queues and repeats them itself: no limit here (like before)
+PARALLEL_UPDATES = 0
+
 BASIC = (CoverEntityFeature.OPEN | CoverEntityFeature.CLOSE | CoverEntityFeature.STOP
          | CoverEntityFeature.SET_POSITION)
 TILT = CoverEntityFeature.OPEN_TILT | CoverEntityFeature.CLOSE_TILT | CoverEntityFeature.SET_TILT_POSITION

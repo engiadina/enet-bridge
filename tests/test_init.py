@@ -24,9 +24,9 @@ async def test_action_without_loaded_installation(hass: HomeAssistant) -> None:
     assert await async_setup_component(hass, DOMAIN, {})
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(DOMAIN, "geraet_einlernen", {}, blocking=True)
-    # port actions do nothing without a loaded installation
-    await hass.services.async_call(DOMAIN, "release", {}, blocking=True)
-    await hass.services.async_call(DOMAIN, "reconnect", {}, blocking=True)
+    for action in ("release", "reconnect"):
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(DOMAIN, action, {}, blocking=True)
 
 
 async def test_setup_retries_while_the_bridge_is_unplugged(hass: HomeAssistant) -> None:

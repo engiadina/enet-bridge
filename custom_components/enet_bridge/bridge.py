@@ -55,6 +55,7 @@ class Bridge:
         self._listeners: list[Listener] = []
         self.connected = False
         self.info: dict[str, Any] = {}
+        self._unavailable_logged = False  # log-when-unavailable: lost/unreachable once, restored once
 
     # --- Connection -------------------------------------------------------
     def _open(self) -> None:
@@ -74,9 +75,16 @@ class Bridge:
             if self._ser is None:
                 try:
                     self._open()
+                    if self._unavailable_logged:
+                        _LOGGER.info("Connection to the bridge on %s restored", self.port)
+                        self._unavailable_logged = False
                     self._loop.call_soon_threadsafe(self._set_connected, True)
                 except (serial.SerialException, OSError) as err:
-                    _LOGGER.debug("Bridge on %s not reachable: %s", self.port, err)
+                    if not self._unavailable_logged:  # once, not on every retry
+                        _LOGGER.warning("Bridge on %s not reachable: %s", self.port, err)
+                        self._unavailable_logged = True
+                    else:
+                        _LOGGER.debug("Bridge on %s not reachable: %s", self.port, err)
                     self._stop.wait(self.RECONNECT_S)
                     continue
             try:
@@ -86,6 +94,7 @@ class Bridge:
                     buf = b""
                     continue
                 _LOGGER.warning("Connection to the bridge lost: %s", err)
+                self._unavailable_logged = True  # logged; the next successful open logs "restored"
                 self._close_port()
                 self._loop.call_soon_threadsafe(self._set_connected, False)
                 buf = b""

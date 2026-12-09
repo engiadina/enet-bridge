@@ -14,6 +14,9 @@ from .entity import EnetEntity
 from .hub import Hub, Key
 from .visibility import filtered
 
+# Commands go through the bridge, which queues and repeats them itself: no limit here (like before)
+PARALLEL_UPDATES = 0
+
 TYPES_KEY = ["gedrueckt", "losgelassen"]
 
 # On handheld and wall transmitters the rocker keys sit side by side; firmware < 0.5.1 reported top/bottom

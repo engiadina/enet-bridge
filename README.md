@@ -185,6 +185,30 @@ nor authenticated – whoever reaches that port controls the eNet installation, 
 limit the port to the Home Assistant host. Firmware cannot be installed over the network; flash the bridge on the
 computer it is attached to.
 
+**Setup fields**
+
+| Field | Asked in | Meaning |
+| --- | --- | --- |
+| Project export (.iex) | export | The file from the eNet Server's project export (without encryption). |
+| The eNet Server is switched off | export | Off (default): the bridge starts in listen-only mode and sends nothing. On: it takes over right away. |
+| Installation file | existing file | Path on the Home Assistant host, e.g. `/config/enet/anlage.json`; imported once. |
+| Bridge port | all three | The USB device of the bridge (`/dev/serial/by-id/…`) or `socket://host:port` / `rfc2217://host:port`. Radios of other integrations are not offered; the port is opened once to check it. |
+
+The port can be changed later without losing anything: *⋮ → Reconfigure*.
+
+**Configure** (the integration's *Configure* button) offers two dialogs:
+
+- **Configure sender** – choose a hand-held or wall transmitter, then per rocker the **mode** (*rocker*: switches and
+  dims the selected lamps directly; *single keys*: each key reports to the bridge) and then the **assignment**:
+  eNet actuators and Home Assistant lamps of each rocker, or the action of each single key (an eNet scene, a bridge
+  scene, or only an event for automations). If mode or lamps change, the transmitter is programmed afterwards –
+  press a key on it when asked.
+- **Remove device** – choose a device; the dialog lists what else is affected (links in actuators and
+  transmitters, scenes), and after confirming the device is reset to factory state and removed.
+
+**Add device** (“+” on the integration) asks for an optional **name** and **area**, then searches for 2 minutes for a
+device in learning mode.
+
 ### Switching over from the eNet Server
 
 1. Make a full Home Assistant backup.

@@ -55,12 +55,17 @@ type EnetConfigEntry = ConfigEntry[Hub]
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the actions once when the integration loads (not per entry); they act on the loaded entries."""
+    def _loaded() -> list[EnetConfigEntry]:
+        if not (entries := hass.config_entries.async_loaded_entries(DOMAIN)):
+            raise ServiceValidationError(tr("keine_anlage"))
+        return entries
+
     async def _release(call: ServiceCall) -> None:
-        for e in hass.config_entries.async_loaded_entries(DOMAIN):
+        for e in _loaded():
             await hass.async_add_executor_job(e.runtime_data.bridge.release)
 
     async def _reconnect(call: ServiceCall) -> None:
-        for e in hass.config_entries.async_loaded_entries(DOMAIN):
+        for e in _loaded():
             e.runtime_data.bridge.reconnect()
 
     hass.services.async_register(DOMAIN, "release", _release)

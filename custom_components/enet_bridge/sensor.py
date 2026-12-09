@@ -19,6 +19,9 @@ from .const import SENSOR_TYPES
 from .entity import EnetEntity, EnetParamEntity, param_entities
 from .visibility import filtered
 
+# Commands go through the bridge, which queues and repeats them itself: no limit here (like before)
+PARALLEL_UPDATES = 0
+
 
 @filtered
 async def async_setup_entry(hass: HomeAssistant, entry: EnetConfigEntry,
