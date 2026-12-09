@@ -91,12 +91,28 @@ def sim() -> BridgeSim:
     return s
 
 
+class _ShortPauses:
+    """asyncio for one module of the integration with short pauses (≤ 1 s) skipped: they give real devices time
+    (state reports, version reads) and only slow the tests down. Long waits (frequency tracking) stay."""
+
+    def __getattr__(self, name: str):
+        return getattr(asyncio, name)
+
+    @staticmethod
+    def sleep(delay: float, *args):
+        return asyncio.sleep(0 if delay <= 1 else delay, *args)
+
+
 @pytest.fixture
 def fake_serial(sim: BridgeSim) -> Generator[None]:
     """bridge.py opens the simulated bridge instead of a serial port; no waiting before the first sync."""
+    from custom_components.enet_bridge import versions as versions_module
+
     with patch("custom_components.enet_bridge.bridge.serial.serial_for_url",
                side_effect=lambda *a, **k: FakeSerial(sim)), \
-            patch.object(hub_module, "SYNC_DELAY_S", 0.0):
+            patch.object(hub_module, "SYNC_DELAY_S", 0.0), \
+            patch.object(hub_module, "asyncio", _ShortPauses()), \
+            patch.object(versions_module, "asyncio", _ShortPauses()):
         yield
 
 
@@ -117,6 +133,7 @@ async def setup_entry(hass: HomeAssistant, port: str, sim: BridgeSim, installati
     # directory would carry them into the next test)
     config_dir = Path(port).parent / "config"
     config_dir.mkdir(exist_ok=True)
+    (config_dir / "configuration.yaml").touch()  # HA reloads the scene platform from it (scenes.yaml)
     hass.config.config_dir = str(config_dir)
     entry = MockConfigEntry(domain=DOMAIN, unique_id="000a12345678", title="eNet 000a12345678",
                             data={CONF_PORT: port, CONF_INSTALLATION_DATA: installation or make_installation()})

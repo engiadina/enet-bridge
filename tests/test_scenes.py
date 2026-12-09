@@ -15,6 +15,16 @@ from .conftest import wait_for, wait_synced
 LINKS = 63  # link table PID
 
 
+@pytest.fixture(autouse=True)
+def keep_enet_scenes():
+    """These tests are about eNet scenes as such: the conversion into HA scenes at the next start (ha_scenes.convert)
+    is left out here."""
+    from unittest.mock import AsyncMock, patch
+
+    with patch("custom_components.enet_bridge.ha_scenes.HaScenes.convert", AsyncMock()):
+        yield
+
+
 async def _create(hass: HomeAssistant, entry, sim: BridgeSim, name: str, lights: list[str], learn: bool = True):
     hellos = len(sim.sent("hello"))
     await hass.services.async_call(DOMAIN, "szene_anlegen", {"name": name, ATTR_ENTITY_ID: lights, "lernen": learn},
