@@ -2,6 +2,8 @@
 chosen scenes, "eNet direct" (actuators linked to the sensor so they react without HA), the HA part."""
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant
@@ -154,3 +156,113 @@ def test_scene_numbers_and_action_keys() -> None:
     assert sensor_scenes.scene_numbers(hub, {"sn": SUN}, 2) == (0x32, 0x33)
     assert sensor_scenes.scene_numbers(hub, {"sn": "other"}, 2) == (50, 51)
     assert sensor_scenes.action_key(1, True) == "1_ein" and sensor_scenes.motion_key(2) == "bewegung_2"
+
+
+async def test_note_and_program_scenes(hass: HomeAssistant, entry, sim: BridgeSim) -> None:
+    hub = entry.runtime_data
+    on, off = await _enet_scene(entry, "Shade on", 255), await _enet_scene(entry, "Shade off", 0)
+    g = _device(entry, SUN)
+    previous = dict(g.get("sensor_aktionen", {}))
+    reload = patch.object(hass.config_entries, "async_schedule_reload")
+    reload.start()
+    g["sensor_aktionen"] = {"1_ein": f"enet:{on.id}", "1_aus": f"enet:{off.id}"}
+    await hub.note_scene_assignment(g, previous)
+    assert g["sensor_vorgemerkt"] == previous and hub.scenes_pending(g)
+    g["sensor_aktionen"] = previous  # back at the programmed choice: nothing pending
+    await hub.note_scene_assignment(g, {"1_ein": f"enet:{on.id}", "1_aus": f"enet:{off.id}"})
+    assert "sensor_vorgemerkt" not in g
+
+    g["sensor_aktionen"] = {"1_ein": f"enet:{on.id}", "1_aus": f"enet:{off.id}"}
+    await hub.note_scene_assignment(g, previous)
+    await hub.program_scenes(g)
+    assert "sensor_vorgemerkt" not in g and g["sensor_direkt"]
+    reload.stop()
+    await hass.async_block_till_done()
+
+
+async def test_program_scenes_fails(hass: HomeAssistant, entry, sim: BridgeSim) -> None:
+    from custom_components.enet_bridge.bridge import BridgeError
+
+    hub = entry.runtime_data
+    on, off = await _enet_scene(entry, "Shade on", 255), await _enet_scene(entry, "Shade off", 0)
+    g = _device(entry, SUN)
+    g["sensor_aktionen"] = {"1_ein": f"enet:{on.id}", "1_aus": f"enet:{off.id}"}
+    sim.nack["0.0.4"] = 1
+    with pytest.raises(BridgeError):
+        await hub.program_scenes(g)
+    hub.senders_active.add(SUN)  # already running: the second call does nothing
+    await hub.program_scenes(g)
+    hub.senders_active.discard(SUN)
+
+
+async def test_read_parameters_wakes_the_sensor(hass: HomeAssistant, entry, sim: BridgeSim) -> None:
+    from .bridge_sim import Device
+
+    hub = entry.runtime_data
+    g = _device(entry, SUN)
+    assert hub.sleeps(g)
+    sim.devices.append(Device.paired(SUN, "ffff52130200", "000a12345678", g["ia"]))
+    n = await hub.read_parameters(g)
+    assert n >= 0
+    writes = [c for c in sim.sent("prop_write") if c["ia"] == g["ia"]]
+    assert any(c["pid"] == 0x48 and c["data"] == "03" for c in writes)  # released at the end
+    await hub.program_sensor(g)  # nothing noted: no wake-up
+    await hass.async_block_till_done()
+
+
+async def test_sensor_actions_with_ha_scenes(hass: HomeAssistant, entry, sim: BridgeSim,
+                                             caplog: pytest.LogCaptureFixture) -> None:
+    hub = entry.runtime_data
+    turn_on = async_mock_service(hass, "scene", "turn_on")
+    apply = async_mock_service(hass, "scene", "apply")
+    hass.states.async_set("scene.shade", "unknown", {"id": "77"})
+    hub.ha_scenes.cfg = [{"id": "77", "entities": {"light.kitchen": {"state": "on"}, "light.garden": "on"}}]
+    g = _device(entry, SUN)
+    await hub._sensor_action(g, 1, True, "ha:77")
+    assert turn_on[0].data[ATTR_ENTITY_ID] == "scene.shade"
+    g["sensor_direkt"] = {"1": {KITCHEN: [255, 0]}}  # kitchen switched itself: HA applies only the rest
+    await hub._sensor_action(g, 1, True, "ha:77")
+    assert list(apply[0].data["entities"]) == ["light.garden"]
+    await hub._sensor_action(g, 1, True, "ha:78")
+    await hub._sensor_action(g, 1, True, "enet:999")
+    s = await _enet_scene(entry, "Shade", 255)
+    calls = len(sim.sent("scene_call"))
+    await hub._sensor_action(g, 1, True, f"enet:{s.id}")  # all members switched themselves
+    assert len(sim.sent("scene_call")) == calls
+    hub.ha_scenes.cfg = None  # broken: logged, the evaluation goes on
+    await hub._sensor_action(g, 1, True, "ha:77")
+    assert "not found" in caplog.text and "scene failed" in caplog.text
+
+
+async def test_motion_actions(hass: HomeAssistant, entry, sim: BridgeSim, caplog: pytest.LogCaptureFixture) -> None:
+    hub = entry.runtime_data
+    apply = async_mock_service(hass, "scene", "apply")
+    turn_on = async_mock_service(hass, "homeassistant", "turn_on")
+    turn_off = async_mock_service(hass, "homeassistant", "turn_off")
+    g = _device(entry, MOTION)
+    hub.ha_scenes.cfg = [{"id": "5", "entities": {"light.kitchen": {"state": "on"}, "light.garden": {"state": "on"},
+                                                   "light.dimmer": "off"}}]
+    await hub._motion_action(g, 1, True, f"lampe:{KITCHEN}")  # eNet lamp, not linked: HA switches it
+    assert turn_on[-1].data[ATTR_ENTITY_ID] == "light.kitchen"
+    g["sensor_direkt"] = {"bewegung_1": [KITCHEN]}
+    n = len(turn_on)
+    await hub._motion_action(g, 1, True, f"lampe:{KITCHEN}")  # linked: runs on its own timer
+    assert len(turn_on) == n
+    await hub._motion_action(g, 1, True, "ha:5")
+    assert sorted(apply[-1].data["entities"]) == ["light.dimmer", "light.garden"]
+    await hub._motion_action(g, 1, False, "ha:5")
+    assert turn_off[-1].data[ATTR_ENTITY_ID] == ["light.garden"]
+    await hub._motion_action(g, 1, True, "ha:6")
+    hub.ha_scenes.cfg = [{"id": "7", "entities": {"light.kitchen": {"state": "on"}}}]
+    await hub._motion_action(g, 1, True, "ha:7")  # nothing left for HA
+    s = await _enet_scene(entry, "Hall", 255)
+    s.members.append("0.0.6/1")
+    s.values_["0.0.6/1"] = 128
+    await hub._motion_action(g, 1, False, f"enet:{s.id}")  # off: HA switches the members that are not linked
+    assert turn_off[-1].data[ATTR_ENTITY_ID] == ["light.dimmer"]
+    await hub._motion_action(g, 1, True, "enet:999")
+    g["sensor_direkt"] = {"bewegung_1": [KITCHEN, "0.0.6/1"]}
+    await hub._motion_action(g, 1, True, f"enet:{s.id}")
+    hub.ha_scenes.cfg = None
+    await hub._motion_action(g, 1, True, "ha:5")
+    assert "not found" in caplog.text and "action failed" in caplog.text
