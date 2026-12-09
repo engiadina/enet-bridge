@@ -69,3 +69,32 @@ def test_anchor_at_100_and_zero() -> None:
     z.anchor, z.direction, z.tension_left, z.cmd_up = (0.0, 0.0), -1, 0.0, False
     z.t, z.h = 10.0, 10.0
     assert move(5.0) == 0.0  # anchor at 0: retracts to 0
+
+
+async def test_cover_targets_and_attributes(hass, setup_integration) -> None:
+    from unittest.mock import patch
+
+    from homeassistant.helpers.entity_platform import async_get_platforms
+
+    from custom_components.enet_bridge.const import DOMAIN
+
+    cover = next(p.entities["cover.blind"] for p in async_get_platforms(hass, DOMAIN) if "cover.blind" in p.entities)
+    hub = setup_integration.runtime_data
+    z = cover._z
+    z.t = z.h = None
+    with patch.object(hub, "blind_times", return_value=TIMES):  # awning
+        assert cover._actuator_target(50) == round(50 * 2.55)  # model not started yet
+        assert cover.extra_state_attributes == {}
+        z.t, z.h = 76.0, 100.0  # fully out, actuator tensioned back
+        assert cover._actuator_target(100) == 255
+        assert cover._actuator_target(50) == round(38.0 * 2.55)  # retracting: linear to 0
+        z.t, z.h = 20.0, 20.0
+        assert cover._actuator_target(60) == round(60 * 2.55)  # extending: linear to 100
+        z.h = 0.0
+        assert cover._actuator_target(0) == 0
+        assert cover.extra_state_attributes == {"motor_markise": [20.0, 0.0]}
+    with patch.object(hub, "blind_times", side_effect=lambda key, mode=None: None if mode else (21.0, 1.0)):
+        z.h = 50.0
+        down, up = cover._actuator_target(80), cover._actuator_target(20)
+        assert down == round((0.8 * 20 + 1) / 21 * 255) and up == round(0.2 * 20 / 21 * 255)
+        assert cover.extra_state_attributes is None

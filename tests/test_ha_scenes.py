@@ -165,3 +165,49 @@ async def test_rest_of_the_scene_via_ha(hass: HomeAssistant, ha_scenes_ready, si
 
 async def _record(calls: list, ha_id: str) -> None:
     calls.append(ha_id)
+
+
+async def test_rest_of_the_scene_edge_cases(hass: HomeAssistant, ha_scenes_ready, sim: BridgeSim) -> None:
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    hub = ha_scenes_ready
+    await hub.ha_scenes._switch_rest("no-such-scene")  # unknown: nothing
+    hub.ha_scenes.in_progress.add(EVENING["id"])  # eNet part not finished: HA calls the whole scene
+    turn_on = async_mock_service(hass, "scene", "turn_on")
+    await hub.ha_scenes._switch_rest(EVENING["id"])
+    assert turn_on and turn_on[0].data[ATTR_ENTITY_ID] == "scene.evening"
+    hub.ha_scenes.in_progress.discard(EVENING["id"])
+    apply = async_mock_service(hass, "scene", "apply")
+    hass.states.async_remove("scene.evening")  # no scene entity: only the rest is applied
+    await hub.ha_scenes._switch_rest(EVENING["id"])
+    assert list(apply[0].data["entities"]) == ["light.garden"]
+
+
+async def test_enet_call_fails(hass: HomeAssistant, ha_scenes_ready, sim: BridgeSim) -> None:
+    from unittest.mock import AsyncMock, patch
+
+    from custom_components.enet_bridge.bridge import BridgeError
+
+    hub = ha_scenes_ready
+    s = hub.scenes.ha_scene(EVENING["id"])
+    hub.scenes.lock.update({key: 1.0 for key in s.members})
+    with patch.object(hub.scenes, "call_scene", AsyncMock(side_effect=BridgeError("timeout", "x"))), \
+            patch.object(hub.scenes, "poll_status") as poll:
+        await hub.ha_scenes._call(s)
+    assert not any(key in hub.scenes.lock for key in s.members)  # single commands go through again
+    poll.assert_called_once_with(s)
+
+
+async def test_server_keys_follow_their_ha_scene(hass: HomeAssistant, ha_scenes_ready, sim: BridgeSim) -> None:
+    hub = ha_scenes_ready
+    s = hub.scenes.ha_scene(EVENING["id"])
+    hub.installation["esp"] = {"server_tasten": [{"name": "Hall", "sender": "000a00000009", "ga": 6,
+                                                  "ha": EVENING["id"]}], "szenen": {}}
+    from unittest.mock import patch
+
+    from custom_components.enet_bridge import sender
+
+    with patch.object(sender, "sender_actions", return_value={1: f"ha:{EVENING['id']}"}):
+        await hub.ha_scenes._refresh_keys()  # the eNet part is recalled by the bridge now
+    key = hub.installation["esp"]["server_tasten"][0]
+    assert key.get("szene") and hub.installation["esp"]["szenen"][key["szene"]][0]["handle"] == s.ga
