@@ -8,7 +8,7 @@ from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass, Se
 from homeassistant.const import (LIGHT_LUX, SIGNAL_STRENGTH_DECIBELS_MILLIWATT, EntityCategory,
                                  UnitOfApparentPower, UnitOfElectricCurrent, UnitOfElectricPotential, UnitOfEnergy,
                                  UnitOfPower, UnitOfReactivePower, UnitOfTime)
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -83,7 +83,9 @@ class MeasuringTime(Measuring):
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        self.async_on_remove(async_track_time_interval(self.hass, lambda _now: self.async_write_ha_state(),
+        # callback: runs in the event loop (a plain function would run in the executor, and writing the state from
+        # there is not thread-safe – HA raises)
+        self.async_on_remove(async_track_time_interval(self.hass, callback(lambda _now: self.async_write_ha_state()),
                                                        timedelta(seconds=1)))
 
 
