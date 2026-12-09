@@ -1,7 +1,7 @@
 """Fixtures for the integration tests: python -m pytest tests (see requirements_test.txt)."""
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import AsyncGenerator, Generator
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -110,20 +110,44 @@ def flash(sim: BridgeSim) -> Generator[MagicMock]:
         yield m
 
 
+async def setup_entry(hass: HomeAssistant, port: str, sim: BridgeSim, installation: dict | None = None,
+                      wait_sync: bool = True) -> MockConfigEntry:
+    """Set up the integration with an installation against the simulated bridge, optionally until synchronised."""
+    entry = MockConfigEntry(domain=DOMAIN, unique_id="000a12345678", title="eNet 000a12345678",
+                            data={CONF_PORT: port, CONF_INSTALLATION_DATA: installation or make_installation()})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    if wait_sync:
+        await wait_synced(hass, entry, sim)
+    return entry
+
+
+async def wait_synced(hass: HomeAssistant, entry: MockConfigEntry, sim: BridgeSim, count: int = 1) -> None:
+    """Until the count-th synchronisation (hello) has finished."""
+    hub = entry.runtime_data
+    await wait_for(hass, lambda: len(sim.sent("hello")) >= count and hub._sync_task is not None
+                   and hub._sync_task.done(), "sync")
+    await hass.async_block_till_done()
+
+
 @pytest.fixture
 async def setup_integration(hass: HomeAssistant, port: str, sim: BridgeSim, fake_serial: None, flash: MagicMock):
     """The integration set up with the test installation and synchronised with the simulated bridge."""
-    entry = MockConfigEntry(domain=DOMAIN, unique_id="000a12345678", title="eNet 000a12345678",
-                            data={CONF_PORT: port, CONF_INSTALLATION_DATA: make_installation()})
-    entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    hub = entry.runtime_data
-    await wait_for(hass, lambda: sim.sent("hello") and hub._sync_task is not None and hub._sync_task.done(), "sync")
-    await hass.async_block_till_done()
+    entry = await setup_entry(hass, port, sim)
     yield entry
     if entry.state.recoverable:
         await hass.config_entries.async_unload(entry.entry_id)
         await hass.async_block_till_done()
+
+
+@pytest.fixture
+async def unload_after(hass: HomeAssistant) -> AsyncGenerator[None]:
+    """Unload every entry of the integration after the test (tests that call setup_entry themselves)."""
+    yield
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.state.recoverable:
+            await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
 
 
 async def wait_for(hass: HomeAssistant, condition, what: str, timeout: float = 5.0) -> None:

@@ -27,6 +27,7 @@ class BridgeSim:
         self.radio_ok = True
         self.calibrated = True
         self.freq_offset = 0
+        self.freqest, self.freqest_n = 0.0, 0  # mean frequency deviation of received telegrams (FSCTRL0 steps)
         self.server_on = True
         self.config: dict[str, Any] = {"valid": False, "crc": "0000"}
         self.states: dict[tuple[str, int], dict[str, Any]] = {}  # (ia, ch) → on/percent/kind…
@@ -55,7 +56,7 @@ class BridgeSim:
         return {
             "product": "enet-bridge", "fw": self.fw, "proto": 1, "chip": "esp32c6", "id": "a0b1c2d3e4f5",
             "radio": {"ok": self.radio_ok, "version": 0x14, "freq_offset": self.freq_offset,
-                      "calibrated": self.calibrated, "freqest": 0.0, "freqest_n": 0},
+                      "calibrated": self.calibrated, "freqest": self.freqest, "freqest_n": self.freqest_n},
             "server": {"on": self.server_on}, "config": dict(self.config), "queue": {"len": 0, "max": 32},
             "clock": True, "uptime_s": 1,
         }
