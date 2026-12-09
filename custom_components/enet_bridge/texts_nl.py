@@ -179,6 +179,7 @@ TEXTS_NL: dict[str, str] = {
     "keine_bridge_am_port": ("Op de poort antwoordt geen eNet-bridge. Installeren overschrijft de aangesloten ESP "
                              "(ESP32 of ESP32-C6)."),
     "firmware_fehler": "Bridge-firmware: {err}",
+    "port_fehlt": "Poort {port} van de bridge niet gevonden – is de bridge aangesloten?",
     # --- Parameters -------------------------------------------------------------------------------------
     "verify_fehler": "{name}: geschreven {neu}, gelezen {gelesen}",
     "zweck_verknuepfungen_kurz": "koppelingen",

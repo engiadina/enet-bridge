@@ -20,7 +20,8 @@
         },
         "data_description": {
           "server_aus": "Mens den ekte serveren kjører: la stå uavkrysset. Broen lytter da bare (taster, lampestatus), og sender og programmerer ingenting. Når serveren er slått av, slår du av «Bare lytte» på broen.",
-          "port": "USB-enheten til broen, eller socket://vert:port for en bro på en annen maskin (ser2net, kun i et pålitelig nettverk)."
+          "port": "USB-enheten til broen, eller socket://vert:port for en bro på en annen maskin (ser2net, kun i et pålitelig nettverk).",
+          "export": ".iex-filen fra prosjekteksporten i eNet Server-appen (uten kryptering)."
         }
       },
       "neu": {
@@ -41,7 +42,8 @@
           "anlage": "Anlegg (JSON)"
         },
         "data_description": {
-          "port": "USB-enheten til broen, eller socket://vert:port for en bro på en annen maskin (ser2net, kun i et pålitelig nettverk)."
+          "port": "USB-enheten til broen, eller socket://vert:port for en bro på en annen maskin (ser2net, kun i et pålitelig nettverk).",
+          "anlage": "Sti på Home Assistant-maskinen, f.eks. /config/enet/anlage.json."
         }
       },
       "reconfigure": {
@@ -61,7 +63,8 @@
       "anlage_invalid": "Ikke en gyldig anleggsfil",
       "export_invalid": "Ikke en gyldig eNet Server-eksport",
       "export_encrypted": "Krypterte anlegg støttes ikke – slå av kryptering i eNet Server først",
-      "port_fremd": "Dette er radioen til en annen integrasjon (Thread/Zigbee/Z-Wave) – velg broporten"
+      "port_fremd": "Dette er radioen til en annen integrasjon (Thread/Zigbee/Z-Wave) – velg broporten",
+      "cannot_connect": "Porten kan ikke åpnes – brukes den av et annet program (f.eks. en app eller et tillegg), eller er ser2net ikke tilgjengelig?"
     },
     "abort": {
       "already_configured": "Dette anlegget er allerede satt opp",
@@ -366,6 +369,10 @@
           "data": {
             "name": "Navn",
             "raum": "Område"
+          },
+          "data_description": {
+            "name": "Valgfritt; ellers katalognavnet til enheten.",
+            "raum": "Valgfritt område for enheten og entitetene."
           }
         }
       },
@@ -393,6 +400,9 @@
         "description": "Hvilken enhet skal fjernes fra anlegget? Den tilbakestilles til fabrikkinnstilling.",
         "data": {
           "geraet": "Enhet"
+        },
+        "data_description": {
+          "geraet": "Enheten tilbakestilles til fabrikkinnstillinger via radio; den må være innen rekkevidde."
         }
       },
       "bestaetigen": {
@@ -400,6 +410,9 @@
         "description": "**{name}** ({typ}, {ia}) tilbakestilles til fabrikkinnstilling og fjernes fra anlegget. Den reagerer ikke lenger før den læres inn på nytt (navn og konfigurasjon huskes).\n\nBerøres også:\n{details}",
         "data": {
           "verstanden": "Jeg forstår – fjern enheten"
+        },
+        "data_description": {
+          "verstanden": "Påkrevd for å fjerne enheten."
         }
       },
       "sender": {
@@ -407,6 +420,9 @@
         "description": "Hvilken hånd- eller veggsender skal konfigureres?",
         "data": {
           "geraet": "Sender"
+        },
+        "data_description": {
+          "geraet": "Bare sendere i dette anlegget vises."
         }
       },
       "betriebsart": {
@@ -417,6 +433,12 @@
           "wippe_2": "Vippe 2 (taster 3/4)",
           "wippe_3": "Vippe 3 (taster 5/6)",
           "wippe_4": "Vippe 4 (taster 7/8)"
+        },
+        "data_description": {
+          "wippe_1": "Vippe: lamper direkte; enkelttaster: scene eller hendelse per tast.",
+          "wippe_2": "Vippe: lamper direkte; enkelttaster: scene eller hendelse per tast.",
+          "wippe_3": "Vippe: lamper direkte; enkelttaster: scene eller hendelse per tast.",
+          "wippe_4": "Vippe: lamper direkte; enkelttaster: scene eller hendelse per tast."
         }
       },
       "details": {
@@ -439,6 +461,24 @@
           "taste_6": "Tast 6",
           "taste_7": "Tast 7",
           "taste_8": "Tast 8"
+        },
+        "data_description": {
+          "lampen_1": "eNet-aktuatorer som denne vippen slår av/på og dimmer direkte.",
+          "ha_lampen_1": "Lamper fra andre integrasjoner; Home Assistant styrer dem når vippen trykkes.",
+          "lampen_2": "eNet-aktuatorer som denne vippen slår av/på og dimmer direkte.",
+          "ha_lampen_2": "Lamper fra andre integrasjoner; Home Assistant styrer dem når vippen trykkes.",
+          "lampen_3": "eNet-aktuatorer som denne vippen slår av/på og dimmer direkte.",
+          "ha_lampen_3": "Lamper fra andre integrasjoner; Home Assistant styrer dem når vippen trykkes.",
+          "lampen_4": "eNet-aktuatorer som denne vippen slår av/på og dimmer direkte.",
+          "ha_lampen_4": "Lamper fra andre integrasjoner; Home Assistant styrer dem når vippen trykkes.",
+          "taste_1": "Hva denne tasten utløser: en eNet-scene, en bro-scene eller bare en hendelse for automasjoner.",
+          "taste_2": "Hva denne tasten utløser: en eNet-scene, en bro-scene eller bare en hendelse for automasjoner.",
+          "taste_3": "Hva denne tasten utløser: en eNet-scene, en bro-scene eller bare en hendelse for automasjoner.",
+          "taste_4": "Hva denne tasten utløser: en eNet-scene, en bro-scene eller bare en hendelse for automasjoner.",
+          "taste_5": "Hva denne tasten utløser: en eNet-scene, en bro-scene eller bare en hendelse for automasjoner.",
+          "taste_6": "Hva denne tasten utløser: en eNet-scene, en bro-scene eller bare en hendelse for automasjoner.",
+          "taste_7": "Hva denne tasten utløser: en eNet-scene, en bro-scene eller bare en hendelse for automasjoner.",
+          "taste_8": "Hva denne tasten utløser: en eNet-scene, en bro-scene eller bare en hendelse for automasjoner."
         }
       }
     },

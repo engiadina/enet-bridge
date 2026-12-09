@@ -43,7 +43,7 @@ from homeassistant.helpers.selector import (
 
 from . import pair, iex, sender
 from .installation import load_file, new_installation
-from .bridge import BridgeError, foreign_radio, list_ports, network_port
+from .bridge import BridgeError, foreign_radio, list_ports, network_port, port_opens
 from .const import CONF_INSTALLATION, CONF_INSTALLATION_DATA, CONF_PORT, DEFAULT_INSTALLATION, DOMAIN
 from . import texts
 from .texts import tr
@@ -74,18 +74,22 @@ class EnetConfigFlow(ConfigFlow, domain=DOMAIN):
         return {vol.Required(CONF_PORT, default=ports[0] if ports else ""): SelectSelector(
             SelectSelectorConfig(options=ports, custom_value=True, mode=SelectSelectorMode.DROPDOWN))}
 
-    async def _port_ok(self, port: str, errors: dict[str, str]) -> bool:
+    async def _port_ok(self, port: str, errors: dict[str, str], current: str | None = None) -> bool:
+        """Port usable: not a foreign radio, present, and it opens (test before configure). current: the port the
+        entry uses right now – it is held by the running bridge and is not opened again."""
         if foreign_radio(port):
             errors[CONF_PORT] = "port_fremd"
         elif not network_port(port) and not await self.hass.async_add_executor_job(os.path.exists, port):
             errors[CONF_PORT] = "port_missing"
+        elif port != current and not await self.hass.async_add_executor_job(port_opens, port):
+            errors[CONF_PORT] = "cannot_connect"
         return not errors
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Change the bridge port (e.g. after replugging); the installation stays unchanged."""
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
-        if user_input is not None and await self._port_ok(user_input[CONF_PORT], errors):
+        if user_input is not None and await self._port_ok(user_input[CONF_PORT], errors, entry.data[CONF_PORT]):
             port = user_input[CONF_PORT]
             if any(e.data.get(CONF_PORT) == port for e in self._async_current_entries() if e.entry_id != entry.entry_id):
                 return self.async_abort(reason="port_in_use")

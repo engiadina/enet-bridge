@@ -19,3 +19,5 @@ managed_components/
 # Private working files (separate repository, not published)
 /intern/
 /CLAUDE.md
+.venv-test/
+.coverage

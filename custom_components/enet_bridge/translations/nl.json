@@ -20,7 +20,8 @@
         },
         "data_description": {
           "server_aus": "Zolang de echte server draait: niet aanvinken. De bridge luistert dan alleen mee (toetsen, lampstatussen) en verzendt en programmeert niets. Zodra de server uit is, zet je \"Alleen meeluisteren\" op de bridge uit.",
-          "port": "USB-apparaat van de bridge, of socket://host:port voor een bridge op een andere computer (ser2net, alleen in een vertrouwd netwerk)."
+          "port": "USB-apparaat van de bridge, of socket://host:port voor een bridge op een andere computer (ser2net, alleen in een vertrouwd netwerk).",
+          "export": "Het .iex-bestand uit de projectexport van de eNet Server-app (zonder versleuteling)."
         }
       },
       "neu": {
@@ -41,7 +42,8 @@
           "anlage": "Installatie (JSON)"
         },
         "data_description": {
-          "port": "USB-apparaat van de bridge, of socket://host:port voor een bridge op een andere computer (ser2net, alleen in een vertrouwd netwerk)."
+          "port": "USB-apparaat van de bridge, of socket://host:port voor een bridge op een andere computer (ser2net, alleen in een vertrouwd netwerk).",
+          "anlage": "Pad op de Home Assistant-computer, bijv. /config/enet/anlage.json."
         }
       },
       "reconfigure": {
@@ -61,7 +63,8 @@
       "anlage_invalid": "Geen geldig installatiebestand",
       "export_invalid": "Geen geldige eNet Server-export",
       "export_encrypted": "Versleutelde installaties worden niet ondersteund – schakel eerst de versleuteling in de eNet Server uit",
-      "port_fremd": "Dit is de radiomodule van een andere integratie (Thread/Zigbee/Z-Wave) – kies de poort van de bridge"
+      "port_fremd": "Dit is de radiomodule van een andere integratie (Thread/Zigbee/Z-Wave) – kies de poort van de bridge",
+      "cannot_connect": "De poort kan niet worden geopend – wordt hij door een ander programma gebruikt (bijv. een app of add-on), of is ser2net niet bereikbaar?"
     },
     "abort": {
       "already_configured": "Deze installatie is al ingesteld",
@@ -366,6 +369,10 @@
           "data": {
             "name": "Naam",
             "raum": "Ruimte"
+          },
+          "data_description": {
+            "name": "Optioneel; anders de catalogusnaam van het apparaat.",
+            "raum": "Optionele ruimte voor het apparaat en zijn entiteiten."
           }
         }
       },
@@ -393,6 +400,9 @@
         "description": "Welk apparaat moet uit de installatie worden verwijderd? Het wordt teruggezet naar de fabrieksinstellingen.",
         "data": {
           "geraet": "Apparaat"
+        },
+        "data_description": {
+          "geraet": "Het apparaat wordt via radio teruggezet naar fabrieksinstellingen; het moet binnen bereik zijn."
         }
       },
       "bestaetigen": {
@@ -400,6 +410,9 @@
         "description": "**{name}** ({typ}, {ia}) wordt teruggezet naar de fabrieksinstellingen en uit de installatie verwijderd. Het reageert niet meer totdat het opnieuw is ingeleerd (naam en configuratie worden onthouden).\n\nOok betroffen:\n{details}",
         "data": {
           "verstanden": "Ik begrijp het – apparaat verwijderen"
+        },
+        "data_description": {
+          "verstanden": "Vereist om het apparaat te verwijderen."
         }
       },
       "sender": {
@@ -407,6 +420,9 @@
         "description": "Welke hand- of wandzender moet worden geconfigureerd?",
         "data": {
           "geraet": "Zender"
+        },
+        "data_description": {
+          "geraet": "Alleen zenders van deze installatie worden getoond."
         }
       },
       "betriebsart": {
@@ -417,6 +433,12 @@
           "wippe_2": "Wip 2 (toetsen 3/4)",
           "wippe_3": "Wip 3 (toetsen 5/6)",
           "wippe_4": "Wip 4 (toetsen 7/8)"
+        },
+        "data_description": {
+          "wippe_1": "Wip: lampen direct; losse toetsen: scène of gebeurtenis per toets.",
+          "wippe_2": "Wip: lampen direct; losse toetsen: scène of gebeurtenis per toets.",
+          "wippe_3": "Wip: lampen direct; losse toetsen: scène of gebeurtenis per toets.",
+          "wippe_4": "Wip: lampen direct; losse toetsen: scène of gebeurtenis per toets."
         }
       },
       "details": {
@@ -439,6 +461,24 @@
           "taste_6": "Toets 6",
           "taste_7": "Toets 7",
           "taste_8": "Toets 8"
+        },
+        "data_description": {
+          "lampen_1": "eNet-actoren die deze wip direct schakelt en dimt.",
+          "ha_lampen_1": "Lampen van andere integraties; Home Assistant schakelt ze als de wip wordt ingedrukt.",
+          "lampen_2": "eNet-actoren die deze wip direct schakelt en dimt.",
+          "ha_lampen_2": "Lampen van andere integraties; Home Assistant schakelt ze als de wip wordt ingedrukt.",
+          "lampen_3": "eNet-actoren die deze wip direct schakelt en dimt.",
+          "ha_lampen_3": "Lampen van andere integraties; Home Assistant schakelt ze als de wip wordt ingedrukt.",
+          "lampen_4": "eNet-actoren die deze wip direct schakelt en dimt.",
+          "ha_lampen_4": "Lampen van andere integraties; Home Assistant schakelt ze als de wip wordt ingedrukt.",
+          "taste_1": "Wat deze toets doet: een eNet-scène, een bridge-scène of alleen een gebeurtenis voor automatiseringen.",
+          "taste_2": "Wat deze toets doet: een eNet-scène, een bridge-scène of alleen een gebeurtenis voor automatiseringen.",
+          "taste_3": "Wat deze toets doet: een eNet-scène, een bridge-scène of alleen een gebeurtenis voor automatiseringen.",
+          "taste_4": "Wat deze toets doet: een eNet-scène, een bridge-scène of alleen een gebeurtenis voor automatiseringen.",
+          "taste_5": "Wat deze toets doet: een eNet-scène, een bridge-scène of alleen een gebeurtenis voor automatiseringen.",
+          "taste_6": "Wat deze toets doet: een eNet-scène, een bridge-scène of alleen een gebeurtenis voor automatiseringen.",
+          "taste_7": "Wat deze toets doet: een eNet-scène, een bridge-scène of alleen een gebeurtenis voor automatiseringen.",
+          "taste_8": "Wat deze toets doet: een eNet-scène, een bridge-scène of alleen een gebeurtenis voor automatiseringen."
         }
       }
     },

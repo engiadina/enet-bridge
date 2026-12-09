@@ -12,15 +12,16 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
-from homeassistant.exceptions import ConfigEntryError, HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady, HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.typing import ConfigType
 
 from . import pair, ha_rocker, sender
 from . import visibility
 from . import versions
-from .bridge import Bridge, BridgeError, foreign_radio
+from .bridge import Bridge, BridgeError, foreign_radio, network_port
 from .installation import InstallationStore
 from .const import CONF_INSTALLATION, CONF_PORT, DEFAULT_DEFINITIONS, DOMAIN, MANUFACTURER
 from .hub import Hub, sensor_action_key
@@ -35,6 +36,8 @@ PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.COVER, Platform.E
 
 _LOGGER = logging.getLogger(__name__)
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)  # set up from the UI only
+
 SCHEMA_SCENE_CREATE = vol.Schema({
     vol.Required("name"): cv.string,
     vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
@@ -48,10 +51,43 @@ SCHEMA_LINKS = vol.Schema({vol.Optional("device_id"): vol.All(cv.ensure_list, [c
 type EnetConfigEntry = ConfigEntry[Hub]
 
 
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the actions once when the integration loads (not per entry); they act on the loaded entries."""
+    async def _release(call: ServiceCall) -> None:
+        for e in hass.config_entries.async_loaded_entries(DOMAIN):
+            await hass.async_add_executor_job(e.runtime_data.bridge.release)
+
+    async def _reconnect(call: ServiceCall) -> None:
+        for e in hass.config_entries.async_loaded_entries(DOMAIN):
+            e.runtime_data.bridge.reconnect()
+
+    hass.services.async_register(DOMAIN, "release", _release)
+    hass.services.async_register(DOMAIN, "reconnect", _reconnect)
+    hass.services.async_register(DOMAIN, "geraet_einlernen", functools.partial(_pair, hass),
+                                 schema=SCHEMA_PAIR)
+    hass.services.async_register(DOMAIN, "geraet_entfernen", functools.partial(_remove, hass),
+                                 schema=SCHEMA_REMOVE)
+    hass.services.async_register(DOMAIN, "sender_programmieren", functools.partial(_program_sender, hass),
+                                 schema=SCHEMA_REMOVE)
+    hass.services.async_register(DOMAIN, "verknuepfungen_lesen", functools.partial(_read_links, hass),
+                                 schema=SCHEMA_LINKS, supports_response=SupportsResponse.OPTIONAL)
+    hass.services.async_register(DOMAIN, "szene_anlegen", functools.partial(_scene_create, hass),
+                                 schema=SCHEMA_SCENE_CREATE)
+    hass.services.async_register(DOMAIN, "szene_loeschen", functools.partial(_scene_delete, hass),
+                                 schema=SCHEMA_SCENE_DELETE)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: EnetConfigEntry) -> bool:
     texts.set_language(hass.config.language)
     if foreign_radio(entry.data[CONF_PORT]):
         raise ConfigEntryError(tr("fremdes_funkmodul_start", port=entry.data[CONF_PORT]))
+    # Bridge unplugged: HA retries the setup (the bridge itself reconnects on its own once running; a bridge that
+    # does not answer yet – blank ESP – is fine, the firmware is installed from the update entity)
+    port = entry.data[CONF_PORT]
+    if not network_port(port) and not await hass.async_add_executor_job(os.path.exists, port):
+        raise ConfigEntryNotReady(tr("port_fehlt", port=port))
     store = InstallationStore(hass, entry.entry_id)
     installation = await store.laden(entry)
     # device definitions (tools/katalog.py) live next to the installation file or in /config/enet
@@ -92,29 +128,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnetConfigEntry) -> bool
     await visibility.sync_registry(hass, hub)
     await hub.async_start()
 
-    if not hass.services.has_service(DOMAIN, "release"):
-        async def _release(call: ServiceCall) -> None:
-            for e in hass.config_entries.async_loaded_entries(DOMAIN):
-                await hass.async_add_executor_job(e.runtime_data.bridge.release)
-
-        async def _reconnect(call: ServiceCall) -> None:
-            for e in hass.config_entries.async_loaded_entries(DOMAIN):
-                e.runtime_data.bridge.reconnect()
-
-        hass.services.async_register(DOMAIN, "release", _release)
-        hass.services.async_register(DOMAIN, "reconnect", _reconnect)
-        hass.services.async_register(DOMAIN, "geraet_einlernen", functools.partial(_pair, hass),
-                                     schema=SCHEMA_PAIR)
-        hass.services.async_register(DOMAIN, "geraet_entfernen", functools.partial(_remove, hass),
-                                     schema=SCHEMA_REMOVE)
-        hass.services.async_register(DOMAIN, "sender_programmieren", functools.partial(_program_sender, hass),
-                                     schema=SCHEMA_REMOVE)
-        hass.services.async_register(DOMAIN, "verknuepfungen_lesen", functools.partial(_read_links, hass),
-                                     schema=SCHEMA_LINKS, supports_response=SupportsResponse.OPTIONAL)
-        hass.services.async_register(DOMAIN, "szene_anlegen", functools.partial(_scene_create, hass),
-                                     schema=SCHEMA_SCENE_CREATE)
-        hass.services.async_register(DOMAIN, "szene_loeschen", functools.partial(_scene_delete, hass),
-                                     schema=SCHEMA_SCENE_DELETE)
     return True
 
 

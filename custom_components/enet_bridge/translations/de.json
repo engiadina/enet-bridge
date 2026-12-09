@@ -20,7 +20,8 @@
         },
         "data_description": {
           "server_aus": "Solange der echte Server läuft: aus lassen. Die Bridge hört dann nur mit (Tasten, Lampenzustände), sendet nichts und programmiert nichts. Sobald der Server aus ist, an der Bridge „Nur mithören“ ausschalten.",
-          "port": "USB-Gerät der Bridge oder socket://host:port für eine Bridge an einem anderen Rechner (ser2net, nur in vertrauenswürdigem Netz)."
+          "port": "USB-Gerät der Bridge oder socket://host:port für eine Bridge an einem anderen Rechner (ser2net, nur in vertrauenswürdigem Netz).",
+          "export": "Die .iex-Datei aus dem Projekt-Export der eNet-Server-App (ohne Verschlüsselung)."
         }
       },
       "neu": {
@@ -41,7 +42,8 @@
           "anlage": "Anlage (JSON)"
         },
         "data_description": {
-          "port": "USB-Gerät der Bridge oder socket://host:port für eine Bridge an einem anderen Rechner (ser2net, nur in vertrauenswürdigem Netz)."
+          "port": "USB-Gerät der Bridge oder socket://host:port für eine Bridge an einem anderen Rechner (ser2net, nur in vertrauenswürdigem Netz).",
+          "anlage": "Pfad auf dem Home-Assistant-Rechner, z. B. /config/enet/anlage.json."
         }
       },
       "reconfigure": {
@@ -61,7 +63,8 @@
       "anlage_invalid": "Keine gültige Anlagendatei",
       "export_invalid": "Kein gültiger Export des eNet Servers",
       "export_encrypted": "Verschlüsselte Anlagen werden nicht unterstützt – Verschlüsselung vorher im eNet Server abschalten",
-      "port_fremd": "Das ist das Funkmodul einer anderen Integration (Thread/Zigbee/Z-Wave) – bitte den Port der Bridge wählen"
+      "port_fremd": "Das ist das Funkmodul einer anderen Integration (Thread/Zigbee/Z-Wave) – bitte den Port der Bridge wählen",
+      "cannot_connect": "Der Port lässt sich nicht öffnen – nutzt ihn ein anderes Programm (z. B. eine App oder ein Add-on), oder ist ser2net nicht erreichbar?"
     },
     "abort": {
       "already_configured": "Diese Anlage ist bereits eingerichtet",
@@ -366,6 +369,10 @@
           "data": {
             "name": "Name",
             "raum": "Bereich"
+          },
+          "data_description": {
+            "name": "Optional; sonst der Katalogname des Geräts.",
+            "raum": "Optionaler Bereich für das Gerät und seine Entitäten."
           }
         }
       },
@@ -393,6 +400,9 @@
         "description": "Welches Gerät soll aus der Anlage entfernt werden? Es wird dabei auf Werkszustand zurückgesetzt.",
         "data": {
           "geraet": "Gerät"
+        },
+        "data_description": {
+          "geraet": "Das Gerät wird per Funk auf Werkseinstellung zurückgesetzt; es muss in Funkreichweite sein."
         }
       },
       "bestaetigen": {
@@ -400,6 +410,9 @@
         "description": "**{name}** ({typ}, {ia}) wird auf Werkszustand zurückgesetzt und aus der Anlage genommen. Danach reagiert es nicht mehr, bis es neu eingelernt wird (Name und Belegung werden gemerkt).\n\nMitbetroffen:\n{details}",
         "data": {
           "verstanden": "Ich habe verstanden – Gerät entfernen"
+        },
+        "data_description": {
+          "verstanden": "Erforderlich, um das Gerät zu entfernen."
         }
       },
       "sender": {
@@ -407,6 +420,9 @@
         "description": "Welcher Hand- oder Wandsender soll neu belegt werden?",
         "data": {
           "geraet": "Sender"
+        },
+        "data_description": {
+          "geraet": "Es werden nur Sender dieser Anlage angeboten."
         }
       },
       "betriebsart": {
@@ -417,6 +433,12 @@
           "wippe_2": "Wippe 2 (Tasten 3/4)",
           "wippe_3": "Wippe 3 (Tasten 5/6)",
           "wippe_4": "Wippe 4 (Tasten 7/8)"
+        },
+        "data_description": {
+          "wippe_1": "Wippe: Lampen direkt; Einzeltasten: Szene oder Ereignis je Taste.",
+          "wippe_2": "Wippe: Lampen direkt; Einzeltasten: Szene oder Ereignis je Taste.",
+          "wippe_3": "Wippe: Lampen direkt; Einzeltasten: Szene oder Ereignis je Taste.",
+          "wippe_4": "Wippe: Lampen direkt; Einzeltasten: Szene oder Ereignis je Taste."
         }
       },
       "details": {
@@ -439,6 +461,24 @@
           "taste_6": "Taste 6",
           "taste_7": "Taste 7",
           "taste_8": "Taste 8"
+        },
+        "data_description": {
+          "lampen_1": "eNet-Aktoren, die diese Wippe direkt schaltet und dimmt.",
+          "ha_lampen_1": "Lampen anderer Integrationen; Home Assistant schaltet sie beim Druck auf die Wippe.",
+          "lampen_2": "eNet-Aktoren, die diese Wippe direkt schaltet und dimmt.",
+          "ha_lampen_2": "Lampen anderer Integrationen; Home Assistant schaltet sie beim Druck auf die Wippe.",
+          "lampen_3": "eNet-Aktoren, die diese Wippe direkt schaltet und dimmt.",
+          "ha_lampen_3": "Lampen anderer Integrationen; Home Assistant schaltet sie beim Druck auf die Wippe.",
+          "lampen_4": "eNet-Aktoren, die diese Wippe direkt schaltet und dimmt.",
+          "ha_lampen_4": "Lampen anderer Integrationen; Home Assistant schaltet sie beim Druck auf die Wippe.",
+          "taste_1": "Was diese Taste auslöst: eine eNet-Szene, eine Bridge-Szene oder nur ein Ereignis für Automationen.",
+          "taste_2": "Was diese Taste auslöst: eine eNet-Szene, eine Bridge-Szene oder nur ein Ereignis für Automationen.",
+          "taste_3": "Was diese Taste auslöst: eine eNet-Szene, eine Bridge-Szene oder nur ein Ereignis für Automationen.",
+          "taste_4": "Was diese Taste auslöst: eine eNet-Szene, eine Bridge-Szene oder nur ein Ereignis für Automationen.",
+          "taste_5": "Was diese Taste auslöst: eine eNet-Szene, eine Bridge-Szene oder nur ein Ereignis für Automationen.",
+          "taste_6": "Was diese Taste auslöst: eine eNet-Szene, eine Bridge-Szene oder nur ein Ereignis für Automationen.",
+          "taste_7": "Was diese Taste auslöst: eine eNet-Szene, eine Bridge-Szene oder nur ein Ereignis für Automationen.",
+          "taste_8": "Was diese Taste auslöst: eine eNet-Szene, eine Bridge-Szene oder nur ein Ereignis für Automationen."
         }
       }
     },

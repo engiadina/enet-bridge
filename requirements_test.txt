@@ -1,0 +1,8 @@
+# Tests of the Home Assistant integration (Python 3.14):
+#   uv venv --python 3.14 .venv-test && uv pip install --python .venv-test/bin/python -r requirements_test.txt
+#   .venv-test/bin/python -m pytest tests
+# The pytest plugin pins the Home Assistant version (2026.10.x = minimum in hacs.json).
+pytest-homeassistant-custom-component==0.13.375
+pyserial>=3.5
+esptool==5.6.0
+home-assistant-frontend==20260930.5  # logbook needs the frontend; version as in HA 2026.10.4

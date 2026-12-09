@@ -20,7 +20,8 @@
         },
         "data_description": {
           "server_aus": "While the real server is running: leave unchecked. The bridge then only listens (keys, lamp states), sends and programs nothing. Once the server is off, turn off \"Listen only\" on the bridge.",
-          "port": "USB device of the bridge, or socket://host:port for a bridge on another computer (ser2net, trusted network only)."
+          "port": "USB device of the bridge, or socket://host:port for a bridge on another computer (ser2net, trusted network only).",
+          "export": "The .iex file exported from the eNet Server app (project export, without encryption)."
         }
       },
       "neu": {
@@ -41,7 +42,8 @@
           "anlage": "Installation (JSON)"
         },
         "data_description": {
-          "port": "USB device of the bridge, or socket://host:port for a bridge on another computer (ser2net, trusted network only)."
+          "port": "USB device of the bridge, or socket://host:port for a bridge on another computer (ser2net, trusted network only).",
+          "anlage": "Path on the Home Assistant host, e.g. /config/enet/anlage.json."
         }
       },
       "reconfigure": {
@@ -61,7 +63,8 @@
       "anlage_invalid": "Not a valid installation file",
       "export_invalid": "Not a valid eNet Server export",
       "export_encrypted": "Encrypted installations are not supported – switch off encryption in the eNet Server first",
-      "port_fremd": "This is the radio of another integration (Thread/Zigbee/Z-Wave) – please choose the bridge port"
+      "port_fremd": "This is the radio of another integration (Thread/Zigbee/Z-Wave) – please choose the bridge port",
+      "cannot_connect": "The port cannot be opened – is it used by another program (e.g. an app or add-on), or is ser2net not reachable?"
     },
     "abort": {
       "already_configured": "This installation is already set up",
@@ -366,6 +369,10 @@
           "data": {
             "name": "Name",
             "raum": "Area"
+          },
+          "data_description": {
+            "name": "Optional; otherwise the catalogue name of the device.",
+            "raum": "Optional area for the device and its entities."
           }
         }
       },
@@ -393,6 +400,9 @@
         "description": "Which device should be removed from the installation? It is reset to factory state.",
         "data": {
           "geraet": "Device"
+        },
+        "data_description": {
+          "geraet": "The device is reset to factory state over the air; keep it within radio range."
         }
       },
       "bestaetigen": {
@@ -400,6 +410,9 @@
         "description": "**{name}** ({typ}, {ia}) is reset to factory state and removed from the installation. It no longer reacts until taught in again (name and configuration are remembered).\n\nAlso affected:\n{details}",
         "data": {
           "verstanden": "I understand – remove the device"
+        },
+        "data_description": {
+          "verstanden": "Required to remove the device."
         }
       },
       "sender": {
@@ -407,6 +420,9 @@
         "description": "Which hand-held or wall sender should be configured?",
         "data": {
           "geraet": "Sender"
+        },
+        "data_description": {
+          "geraet": "Only senders of this installation are listed."
         }
       },
       "betriebsart": {
@@ -417,6 +433,12 @@
           "wippe_2": "Rocker 2 (keys 3/4)",
           "wippe_3": "Rocker 3 (keys 5/6)",
           "wippe_4": "Rocker 4 (keys 7/8)"
+        },
+        "data_description": {
+          "wippe_1": "Rocker: lamps directly; single keys: scene or event per key.",
+          "wippe_2": "Rocker: lamps directly; single keys: scene or event per key.",
+          "wippe_3": "Rocker: lamps directly; single keys: scene or event per key.",
+          "wippe_4": "Rocker: lamps directly; single keys: scene or event per key."
         }
       },
       "details": {
@@ -439,6 +461,24 @@
           "taste_6": "Key 6",
           "taste_7": "Key 7",
           "taste_8": "Key 8"
+        },
+        "data_description": {
+          "lampen_1": "eNet actuators this rocker switches and dims directly.",
+          "ha_lampen_1": "Lamps of other integrations; Home Assistant switches them when the rocker is pressed.",
+          "lampen_2": "eNet actuators this rocker switches and dims directly.",
+          "ha_lampen_2": "Lamps of other integrations; Home Assistant switches them when the rocker is pressed.",
+          "lampen_3": "eNet actuators this rocker switches and dims directly.",
+          "ha_lampen_3": "Lamps of other integrations; Home Assistant switches them when the rocker is pressed.",
+          "lampen_4": "eNet actuators this rocker switches and dims directly.",
+          "ha_lampen_4": "Lamps of other integrations; Home Assistant switches them when the rocker is pressed.",
+          "taste_1": "What this key does: an eNet scene, a bridge scene or only an event for automations.",
+          "taste_2": "What this key does: an eNet scene, a bridge scene or only an event for automations.",
+          "taste_3": "What this key does: an eNet scene, a bridge scene or only an event for automations.",
+          "taste_4": "What this key does: an eNet scene, a bridge scene or only an event for automations.",
+          "taste_5": "What this key does: an eNet scene, a bridge scene or only an event for automations.",
+          "taste_6": "What this key does: an eNet scene, a bridge scene or only an event for automations.",
+          "taste_7": "What this key does: an eNet scene, a bridge scene or only an event for automations.",
+          "taste_8": "What this key does: an eNet scene, a bridge scene or only an event for automations."
         }
       }
     },

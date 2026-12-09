@@ -182,6 +182,7 @@ TEXTS_NB: dict[str, str] = {
     "keine_bridge_am_port": ("Ingen eNet-bro svarer på porten. Installering overskriver den tilkoblede ESP-en "
                              "(ESP32 eller ESP32-C6)."),
     "firmware_fehler": "Bro-fastvare: {err}",
+    "port_fehlt": "Broporten {port} ble ikke funnet – er broen koblet til?",
     # --- Parameters -------------------------------------------------------------------------------------
     "verify_fehler": "{name}: skrevet {neu}, lest {gelesen}",
     "zweck_verknuepfungen_kurz": "koblinger",
