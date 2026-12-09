@@ -211,7 +211,8 @@ class BridgeSim:
         return self._result(cid, cmd, type="np_write")
 
     def _cmd_read(self, cid: int, cmd: dict[str, Any]) -> list[dict[str, Any]]:
-        return self._result(cid, cmd, type="read", handle=cmd.get("handle"), value="00")
+        value = self.values.get((cmd.get("ia"), "read", cmd.get("handle")), "00")
+        return self._result(cid, cmd, type="read", handle=cmd.get("handle"), value=value)
 
     def _cmd_set(self, cid: int, cmd: dict[str, Any]) -> list[dict[str, Any]]:
         return self._result(cid, cmd, type="set", handle=cmd.get("handle"))

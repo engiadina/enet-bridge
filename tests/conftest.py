@@ -81,6 +81,13 @@ def make_installation() -> dict:
             "geraete": geraete, "szenen": []}
 
 
+def device_entry(typ: str, ia: str, sn: str, name: str) -> dict:
+    """Installation entry of a device type from the catalogue (as pairing creates it)."""
+    desc, role, channels_, _ = pair._type_data(SimpleNamespace(definitions=DEFINITIONS), typ)
+    return {"name": name, "ia": ia, "sn": sn, "typ": typ, "beschreibung": desc, "rolle": role, "kanaele": channels_,
+            "ga_basis": 0, "ga_basis_geprueft": True}
+
+
 @pytest.fixture
 def sim() -> BridgeSim:
     s = BridgeSim()
