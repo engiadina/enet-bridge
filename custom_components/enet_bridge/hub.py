@@ -29,7 +29,7 @@ from .installation import InstallationStore
 from .params import NOT_FOR_TYPE, Param, ParamStore, dpt9_decode
 from .ha_scenes import HaScenes
 from .ha_rocker import HaRocker
-from .measurements import UNTESTED, Measurements, is_measuring_device
+from .measurements import Measurements, is_measuring_device, untested
 from .check import Check
 from .scenes import SceneManager
 from .texts import german, tr
@@ -432,7 +432,7 @@ class Hub:
         model = enet_device.get("beschreibung") or enet_device.get("typ", "")
         if not german():
             model = self.definitions.get(enet_device.get("typ", ""), {}).get("produktname") or model
-        return tr("ungetestet_zusatz", modell=model) if enet_device.get("typ") in UNTESTED else model
+        return tr("ungetestet_zusatz", modell=model) if untested(enet_device) else model
 
     def blind_moving(self, k: Channel, motion: int | None, target: int | None = None,
                      h_target: float | None = None) -> None:
