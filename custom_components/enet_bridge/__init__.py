@@ -106,6 +106,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnetConfigEntry) -> bool
     channel_layouts = await hass.async_add_executor_job(
         layouts.load, os.path.join(os.path.dirname(__file__), "definitionen.json"))
     layouts.set_layouts(channel_layouts | await hass.async_add_executor_job(layouts.load, path_))
+    if fixed := pair.fix_variant_channels(definitions, installation):
+        _LOGGER.warning("Channel objects corrected (paired with a wrong channel variant): %s", ", ".join(fixed))
+        await store.save(installation)
     await hass.async_add_executor_job(_install_blueprints, hass.config.path("blueprints", "automation", DOMAIN))
     hub = Hub(hass, entry.entry_id, Bridge(hass.loop, entry.data[CONF_PORT]), installation, definitions=definitions,
               store=store)
