@@ -29,6 +29,7 @@ from . import texts
 from .iex import product_ident
 from .params import SPECIAL, load_definitions
 from . import layouts
+from . import device_info
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.COVER, Platform.EVENT, Platform.LIGHT, Platform.NUMBER,
              Platform.SCENE, Platform.SELECT, Platform.SENSOR, Platform.SWITCH, Platform.UPDATE]
@@ -82,7 +83,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnetConfigEntry) -> bool
     # create eNet devices up front: channel devices of multi-channel actuators attach to them via via_device_id
     for g in installation["geraete"]:
         hub.device_ids[g["sn"]] = dr.async_get(hass).async_get_or_create(
-            config_entry_id=entry.entry_id, **device_info_for(hub, g)).id
+            config_entry_id=entry.entry_id, **device_info.as_dict(device_info_for(hub, g))).id
     await hub.scenes.laden()
     await hub.params.laden()  # stored parameter values decide which settings exist (visibility.py)
     _remove_orphaned_keys(hass, hub)
