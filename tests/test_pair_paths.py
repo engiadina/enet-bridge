@@ -127,3 +127,53 @@ async def test_initialize_with_errors(hass: HomeAssistant, setup_integration, si
     errors = await pair._initialize(hub, g, known=False)
     assert errors  # parameters and link table not reachable
     assert await pair._delete_foreign_links(hub, g)
+
+
+SJAR = "ffff52118320"  # Jung 8-gang switching / 4-gang blind actuator (DIN rail), as it reports itself
+
+
+def _own_objects(g: dict) -> list[tuple[int, int]]:
+    return [(k["obj"], k["offset"]) for k in g["kanaele"]]
+
+
+async def test_switching_mode_channels_keep_their_objects(hass: HomeAssistant, setup_integration,
+                                                          sim: BridgeSim) -> None:
+    """Issue #43: in switching mode, channels 5–8 have their own objects and GO offsets, not those of channel 1."""
+    hub = setup_integration.runtime_data
+    ia = pair._free_ia(hub)
+    for k in hub.definitions["DVT_SJAR"]["kanaele"]:
+        for rule in k.get("varianten", []):
+            p = rule["parameter"]
+            sim.values[(ia, p["obj"], p["pid"], p["start"])] = "00"  # SWITCHING_ACTUATOR
+    sim.devices.append(Device(NEW_SN, SJAR))
+    g = await pair.add(hub, "DIN switch")
+    assert [k["nr"] for k in g["kanaele"]] == list(range(1, 9)) and {k["art"] for k in g["kanaele"]} == {"schalten"}
+    objects = _own_objects(g)
+    assert len(set(objects)) == 8, objects  # every channel its own group objects
+
+
+async def test_dimmer_channels_keep_their_objects(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    hub = setup_integration.runtime_data
+    sim.devices.append(Device(NEW_SN, DA4R))  # combination mode 0: four channels
+    g = await pair.add(hub, "DIN dimmer")
+    catalogue = {k["nr"]: (k["obj"], k["go_offset"]) for k in hub.definitions["DVT_DA4R"]["kanaele"]}
+    assert _own_objects(g) == [catalogue[k["nr"]] for k in g["kanaele"]] and len(g["kanaele"]) == 4
+
+
+def test_installations_paired_before_are_corrected() -> None:
+    """Channels as stored by 0.16.13 (diagnostics of issue #43) get their objects back from the catalogue."""
+    from .conftest import DEFINITIONS
+
+    broken = [{"nr": n, "art": "schalten", "kanaltyp": "CT_1F05", "obj": o, "offset": off}
+              for n, o, off in ((1, 3, 0), (2, 4, 21), (3, 5, 42), (4, 6, 63),
+                                (5, 0, 0), (6, 0, 0), (7, 0, 0), (8, 0, 0))]
+    dimmer = [{"nr": 1, "art": "dimmen", "kanaltyp": "CT_1F02", "obj": 3, "offset": 0}] + \
+        [{"nr": n, "art": "dimmen", "kanaltyp": "CT_1F02", "obj": 0, "offset": 0} for n in (2, 3, 4)]
+    installation = {"geraete": [{"name": "Rail 8", "typ": "DVT_SJAR", "kanaele": broken},
+                                {"name": "Rail dimmer", "typ": "DVT_DA4R", "kanaele": dimmer},
+                                {"name": "Unknown", "typ": "DVT_NONE", "kanaele": [{"nr": 1, "obj": 0, "offset": 0}]}]}
+    fixed = pair.fix_variant_channels(DEFINITIONS, installation)
+    assert fixed == [f"Rail 8 K{n}" for n in (5, 6, 7, 8)] + [f"Rail dimmer K{n}" for n in (2, 3, 4)]
+    assert len(set(_own_objects(installation["geraete"][0]))) == 8
+    assert _own_objects(installation["geraete"][1]) == [(3, 0), (4, 26), (5, 52), (6, 78)]
+    assert pair.fix_variant_channels(DEFINITIONS, installation) == []  # nothing left to do
