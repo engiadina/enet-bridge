@@ -508,7 +508,6 @@
   "issues": {
     "antwortet_nicht": {
       "title": "eNet: {name} does not respond",
-      "description": "{name} ({ia}, serial {sn}) is part of the installation but does not respond. Possible causes: no power, out of radio range, removed or replaced (a new device has a different serial number and must be paired again).",
       "fix_flow": {
         "step": {
           "init": {
@@ -516,7 +515,8 @@
             "menu_options": {
               "erneut": "Query again",
               "entfernen": "Remove from installation"
-            }
+            },
+            "description": "{name} ({ia}, serial {sn}) is part of the installation but does not respond. Possible causes: no power, out of radio range, removed or replaced (a new device has a different serial number and must be paired again)."
           },
           "entfernen": {
             "title": "Remove {name}",
@@ -539,12 +539,11 @@
     },
     "szenen_links_fehlen": {
       "title": "eNet: scene links missing",
-      "description": "{kanaele} lack links for the scenes {szenen}. These lamps do not react to the eNet scene call (Home Assistant switches them individually instead).",
       "fix_flow": {
         "step": {
           "init": {
             "title": "Create scene links",
-            "description": "The missing links are written to the actuators. The actuators restart briefly; lamps that were on are switched on again afterwards."
+            "description": "{kanaele} lack links for the scenes {szenen}. These lamps do not react to the eNet scene call (Home Assistant switches them individually instead).\n\nThe missing links are written to the actuators. The actuators restart briefly; lamps that were on are switched on again afterwards."
           }
         },
         "abort": {
@@ -567,7 +566,6 @@
     },
     "links_auffaellig": {
       "title": "eNet: {name} has unexpected links",
-      "description": "The link table of {name} ({ia}) contains entries that match no scene and no rocker of the installation:\n\n{eintraege}\n\nSuch leftovers make the lamp react to buttons or telegrams it should ignore (for example dimming to another value when a server button is released). Usually they come from earlier assignments in the eNet Server.",
       "fix_flow": {
         "step": {
           "init": {
@@ -575,7 +573,8 @@
             "menu_options": {
               "entfernen": "Remove links",
               "behalten": "Keep (do not report again)"
-            }
+            },
+            "description": "The link table of {name} ({ia}) contains entries that match no scene and no rocker of the installation:\n\n{eintraege}\n\nSuch leftovers make the lamp react to buttons or telegrams it should ignore (for example dimming to another value when a server button is released). Usually they come from earlier assignments in the eNet Server."
           },
           "entfernen": {
             "title": "Remove links from {name}",

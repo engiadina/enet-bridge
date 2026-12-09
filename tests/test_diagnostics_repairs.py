@@ -53,7 +53,9 @@ async def test_not_answering_query_again(hass: HomeAssistant, setup_integration,
     ir.async_create_issue(hass, DOMAIN, issue_id, is_fixable=True, severity=ir.IssueSeverity.WARNING,
                           translation_key="antwortet_nicht", data={"entry_id": entry.entry_id, "sn": KITCHEN_SN})
     flow = await _flow(hass, issue_id, {"entry_id": entry.entry_id, "sn": KITCHEN_SN})
-    assert (await flow.async_step_init())["menu_options"] == ["erneut", "entfernen"]
+    menu = await flow.async_step_init()
+    assert menu["menu_options"] == ["erneut", "entfernen"]
+    assert menu["description_placeholders"] == {"name": "Kitchen", "ia": "0.0.4", "sn": KITCHEN_SN}
     sim.nack["0.0.4"] = 1
     assert (await flow.async_step_erneut())["reason"] == "antwortet_weiter_nicht"
     del sim.nack["0.0.4"]
@@ -90,8 +92,11 @@ async def test_suspicious_links_remove_and_keep(hass: HomeAssistant, setup_integ
     await hub.check.read_device_links(g)
     data = {"entry_id": entry.entry_id, "sn": KITCHEN_SN}
 
-    flow = await _flow(hass, f"links_auffaellig_{KITCHEN_SN}", data)
-    assert (await flow.async_step_init())["menu_options"] == ["entfernen", "behalten"]
+    flow = await _flow(hass, hub.check._id("links_auffaellig", KITCHEN_SN), data)
+    menu = await flow.async_step_init()
+    assert menu["menu_options"] == ["entfernen", "behalten"]
+    placeholders = menu["description_placeholders"]
+    assert placeholders["name"] == "Kitchen" and placeholders["eintraege"].startswith("- ")  # the entries are shown
     assert (await flow.async_step_behalten())["step_id"] == "behalten"
     assert (await flow.async_step_behalten({}))["type"] == "create_entry"
     assert g.get("links_behalten")  # kept: not reported again
@@ -125,7 +130,8 @@ async def test_suspicious_links_not_removed(hass: HomeAssistant, setup_integrati
 async def test_missing_links_repair(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
     entry = setup_integration
     flow = await _flow(hass, "links_fehlen", {"entry_id": entry.entry_id})
-    assert (await flow.async_step_init())["step_id"] == "init"
+    form = await flow.async_step_init()
+    assert form["step_id"] == "init" and set(form["description_placeholders"]) == {"kanaele", "szenen"}
     assert (await flow.async_step_init({}))["type"] == "create_entry"  # nothing missing: done
     flow = await _flow(hass, "links_fehlen", {"entry_id": "gone"})
     assert (await flow.async_step_init({}))["reason"] == "erledigt"

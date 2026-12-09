@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -106,6 +107,7 @@ async def test_frequency_tracking(hass: HomeAssistant, port: str, sim: BridgeSim
     entry = await setup_entry(hass, port, sim)
     hub = entry.runtime_data
     hub._tracking_task.cancel()
+    hub._tracked_at = time.monotonic() - 2 * hub_module.TRACKING_INTERVAL_S  # last change long ago (fresh CI runner)
     sim.freq_offset, sim.freqest, sim.freqest_n = 10, -3.2, 40
     sleeps = iter([None, None, asyncio.CancelledError()])
 
