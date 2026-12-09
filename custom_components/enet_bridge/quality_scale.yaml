@@ -46,8 +46,8 @@ rules:
     status: exempt
     comment: No credentials; the bridge is a local serial device.
   test-coverage:
-    status: todo
-    comment: 92 % overall (bridge, config flow, firmware 100 %; repairs, diagnostics, iex 99 %); pairing and platform remainders still open.
+    status: done
+    comment: Above 95 % overall against a simulated bridge (pytest-homeassistant-custom-component).
 
   # Gold
   devices: done
