@@ -7,7 +7,8 @@
         "menu_options": {
           "export": "Aus einem Export des eNet Servers übernehmen (.iex)",
           "neu": "Neue Anlage ohne eNet Server",
-          "datei": "Bestehende Anlagendatei (anlage.json)"
+          "datei": "Bestehende Anlagendatei (anlage.json)",
+          "zwa2": "Home Assistant Connect ZWA-2 (Z-Wave) zur eNet-Bridge umrüsten"
         }
       },
       "export": {
@@ -55,6 +56,14 @@
         "data_description": {
           "port": "USB-Gerät der Bridge oder socket://host:port für eine Bridge an einem anderen Rechner (ser2net, nur in vertrauenswürdigem Netz)."
         }
+      },
+      "zwa2": {
+        "title": "Home Assistant Connect ZWA-2 umrüsten",
+        "description": "Spielt die Firmware der eNet-Bridge auf beide Chips des Sticks (Funkchip und USB-Brücke). **Z-Wave auf diesem Stick geht verloren** – den Stick vorher aus Z-Wave JS entfernen und die Z-Wave-JS-App beenden, falls sie ihn nutzt. Dauert etwa eine Minute; den Stick nicht abziehen. Rückweg: Original-Firmware mit dem Web-Flasher der Open Home Foundation (toolbox.openhomefoundation.org) einspielen.",
+        "data": {
+          "port": "Stick",
+          "bestaetigt": "Z-Wave auf diesem Stick geht verloren – trotzdem umrüsten"
+        }
       }
     },
     "error": {
@@ -64,13 +73,23 @@
       "export_invalid": "Kein gültiger Export des eNet Servers",
       "export_encrypted": "Verschlüsselte Anlagen werden nicht unterstützt – Verschlüsselung vorher im eNet Server abschalten",
       "port_fremd": "Das ist das Funkmodul einer anderen Integration (Thread/Zigbee/Z-Wave) – bitte den Port der Bridge wählen",
-      "cannot_connect": "Der Port lässt sich nicht öffnen – nutzt ihn ein anderes Programm (z. B. eine App oder ein Add-on), oder ist ser2net nicht erreichbar?"
+      "cannot_connect": "Der Port lässt sich nicht öffnen – nutzt ihn ein anderes Programm (z. B. eine App oder ein Add-on), oder ist ser2net nicht erreichbar?",
+      "zwa2_confirm": "Bitte bestätigen, dass Z-Wave auf diesem Stick verloren geht"
     },
     "abort": {
       "already_configured": "Diese Anlage ist bereits eingerichtet",
       "port_in_use": "Dieser Port wird schon von einer anderen eNet-Anlage genutzt",
-      "reconfigure_successful": "Port der Bridge geändert"
-    }
+      "reconfigure_successful": "Port der Bridge geändert",
+      "zwa2_none": "Kein Home Assistant Connect ZWA-2 mit Z-Wave-Firmware gefunden",
+      "zwa2_no_firmware": "Diese Version der Integration enthält keine Firmware für den ZWA-2",
+      "zwa2_failed": "Umrüsten fehlgeschlagen: {fehler}. Stick neu einstecken und wiederholen; die Original-Firmware lässt sich jederzeit mit dem Web-Flasher der Open Home Foundation zurückholen.",
+      "zwa2_converted": "Der Stick läuft jetzt mit der Firmware der eNet-Bridge an {port}. Zum Verwenden unter „Neu konfigurieren“ als Port der Bridge wählen.",
+      "not_supported": "Dieses USB-Gerät wird nicht unterstützt"
+    },
+    "progress": {
+      "zwa2_flash": "Der Stick wird umgerüstet – erst der Funkchip, dann die USB-Brücke. Nicht abziehen (etwa eine Minute)."
+    },
+    "flow_title": "{name}"
   },
   "entity": {
     "switch": {
