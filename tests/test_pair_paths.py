@@ -1,0 +1,129 @@
+"""Further pairing and removal paths (pair.py): channel variants read from the device, a sensor that has to report
+itself, devices that do not take over domain or address, what a removal affects, removing a transmitter."""
+from __future__ import annotations
+
+import pytest
+from homeassistant.core import HomeAssistant
+
+from custom_components.enet_bridge import pair
+from custom_components.enet_bridge.bridge import BridgeError
+
+from .bridge_sim import BridgeSim, Device
+
+NEW_SN = "000a00000010"
+DA4R = "ffff52102245"  # 4-gang DIN-rail dimmer: channel 2 can be switched off by a device parameter
+BS1BP = "ffff52164345"  # motion detector
+SA1M = "ffff52113245"
+DOMAIN_ID = "000a12345678"
+
+
+class _NoDomain(Device):
+    def receive(self, f: bytes) -> list[bytes]:
+        if (f[16] & 3) << 8 | f[17] == 0x3EE:
+            return []  # ignores the domain
+        return super().receive(f)
+
+
+class _NoAddress(Device):
+    def receive(self, f: bytes) -> list[bytes]:
+        if (f[16] & 3) << 8 | f[17] == 0x3DE:
+            return []  # ignores the address
+        return super().receive(f)
+
+
+def _device(hub, sn: str) -> dict:
+    return next(g for g in hub.installation["geraete"] if g["sn"] == sn)
+
+
+async def test_channel_variant_read_from_the_device(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    hub = setup_integration.runtime_data
+    ia = pair._free_ia(hub)
+    sim.values[(ia, 8, 58, 1)] = "01"  # channel 2: disabled
+    sim.devices.append(Device(NEW_SN, DA4R))
+    g = await pair.add(hub, "DIN dimmer", room="Basement")
+    assert g["typ"] == "DVT_DA4R" and g["raum"] == "Basement"
+    assert 2 not in [k["nr"] for k in g["kanaele"]]
+
+
+async def test_channel_variant_unreadable(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    hub = setup_integration.runtime_data
+    ia = pair._free_ia(hub)
+    sim.nack[ia] = 1
+    assert await pair._channel_variants(hub, "DVT_DA4R", ia) == {}
+
+
+async def test_sensor_reports_itself(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    hub = setup_integration.runtime_data
+    sim.devices.append(Device(NEW_SN, BS1BP))
+    writes = len(sim.sent("prop_write"))
+    g = await pair.add(hub, "Hall motion")
+    assert g["rolle"] in ("sensor", "aktor") and hub.collects(g)
+    assert len(sim.sent("prop_write")) > writes  # acknowledgement mode set: reports without a link
+
+
+async def test_sensor_report_mode_not_written(hass: HomeAssistant, setup_integration, sim: BridgeSim,
+                                              caplog: pytest.LogCaptureFixture) -> None:
+    hub = setup_integration.runtime_data
+    g = {"name": "Motion", "ia": "0.0.40", "sn": NEW_SN, "typ": "DVT_BS1BP"}
+    sim.nack["0.0.40"] = 1
+    await pair._report_itself(hub, g)
+    assert "not set" in caplog.text
+
+
+@pytest.mark.parametrize(("cls", "text"), [(_NoDomain, "domain|Domäne"), (_NoAddress, "address|Adresse")])
+async def test_device_does_not_take_over(hass: HomeAssistant, setup_integration, sim: BridgeSim, cls, text) -> None:
+    hub = setup_integration.runtime_data
+    sim.devices.append(cls(NEW_SN, SA1M))
+    with pytest.raises(BridgeError, match=f"(?i){text}"):
+        await pair.pair(hub)
+    assert all(g["sn"] != NEW_SN for g in hub.installation["geraete"])
+
+
+async def test_impact_of_a_removal(hass: HomeAssistant, setup_integration) -> None:
+    hub = setup_integration.runtime_data
+    kitchen, sender = _device(hub, "000a00000004"), _device(hub, "000a00000009")
+    sender.setdefault("tasten", [{"nr": 1, "art": "wippe"}])[0]["ziele"] = [{"ia": "0.0.4", "ch": 1},
+                                                                           {"ia": "9.9.9", "ch": 1}]
+    sender["zentral"] = [{"ia": "0.0.4", "ch": 1}]
+    hub.installation["esp"] = {"szenen": {"All off": [{"ia": "0.0.4", "handle": 2, "wert": "00"}]},
+                               "server_tasten": [{"sender": sender["sn"], "ga": 7, "szene": "All off"},
+                                                 {"sender": sender["sn"], "ga": 8}]}
+    await hub.scenes.create("Evening", [next(k for k in hub.channels_ if k.ia == "0.0.4")])
+    actuator = pair.impact(hub, kitchen)
+    assert actuator["szenen"] == ["Evening"] and actuator["esp_szenen"] == ["All off"]
+    assert len(actuator["verweise"]) == 2  # rocker and central function of the transmitter
+    transmitter = pair.impact(hub, sender)
+    assert len(transmitter["aktoren"]) == 2 and len(transmitter["tasten"]) == 2
+
+
+async def test_remove_transmitter(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    hub = setup_integration.runtime_data
+    sender = _device(hub, "000a00000009")
+    sim.devices.append(Device.paired(sender["sn"], "ffff52130245", DOMAIN_ID, sender["ia"]))
+    hub.installation["esp"] = {"server_tasten": [{"sender": sender["sn"], "ga": 7, "szene": "x"}], "szenen": {}}
+    report = await pair.remove(hub, sender)
+    assert report["bestaetigt"]
+    assert hub.installation["esp"]["server_tasten"] == []
+    assert sender["sn"] in hub.installation["entfernt"]
+
+
+async def test_remove_actuator_cleans_references(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    hub = setup_integration.runtime_data
+    kitchen, sender = _device(hub, "000a00000004"), _device(hub, "000a00000009")
+    sender["zentral"] = [{"ia": "0.0.4", "ch": 1}]
+    hub.installation["esp"] = {"szenen": {"All off": [{"ia": "0.0.4", "handle": 2, "wert": "00"}]}}
+    sim.devices.append(Device.paired(kitchen["sn"], SA1M, DOMAIN_ID, "0.0.4"))
+    sim._cmd_config = lambda cid, cmd: [{"re": cid, "ok": False, "err": "busy", "msg": "x"}]
+    report = await pair.remove(hub, kitchen)
+    assert sender["zentral"] == [] and hub.installation["esp"]["szenen"]["All off"] == []
+    assert report["offen"]  # configuration not transferred
+
+
+async def test_initialize_with_errors(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    hub = setup_integration.runtime_data
+    g = {"name": "New", "ia": "0.0.40", "sn": NEW_SN, "typ": "DVT_SA1M",
+         "kanaele": pair._type_data(hub, "DVT_SA1M")[2]}
+    sim.nack["0.0.40"] = 1
+    errors = await pair._initialize(hub, g, known=False)
+    assert errors  # parameters and link table not reachable
+    assert await pair._delete_foreign_links(hub, g)
