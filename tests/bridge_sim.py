@@ -209,6 +209,9 @@ class BridgeSim:
         if cmd.get("pid") == 63 and data.startswith("02") and (cmd.get("ia"), cmd.get("obj")) in self.links:
             for entries in self.links[(cmd["ia"], cmd["obj"])].values():  # delete: 02 00 SN GA GO
                 entries[:] = [e for e in entries if e[2:] != data[4:]]
+        elif cmd.get("pid") == 63 and data.startswith("00") and cmd.get("ia"):  # create: 00 00 SN GA GO
+            table = self.links.setdefault((cmd["ia"], cmd["obj"]), {})
+            table.setdefault(int(data[-4:], 16), []).append("00" + data[4:])
         return self._result(cid, cmd, type="fp_cmd", obj=cmd.get("obj"), pid=cmd.get("pid"))
 
     def _cmd_np_write(self, cid: int, cmd: dict[str, Any]) -> list[dict[str, Any]]:

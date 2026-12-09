@@ -1,0 +1,120 @@
+"""Installation check (check.py): devices that do not answer, unknown transmitters, scene links of HA scenes that
+are missing in the actuators (e.g. after a factory reset) and their repair, link tables read once per actuator."""
+from __future__ import annotations
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
+
+from custom_components.enet_bridge import repairs
+from custom_components.enet_bridge.const import DOMAIN
+
+from .bridge_sim import BridgeSim
+from .test_ha_scenes import EVENING, ha_scenes_ready  # noqa: F401 (fixture)
+
+KITCHEN_SN = "000a00000004"
+
+
+def _issue(hass: HomeAssistant, issue_id: str):
+    return ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+
+
+async def test_scene_links_complete(hass: HomeAssistant, ha_scenes_ready, sim: BridgeSim) -> None:  # noqa: F811
+    hub = ha_scenes_ready
+    await hub.check.check_links(force=True)
+    assert hub.check.missing_links == {} and _issue(hass, "szenen_links_fehlen") is None
+    assert hub.installation["pruefung_szenen_links"]["fehlend"] == {}
+    reads = len(sim.sent("fp_read"))
+    await hub.check.check_links()  # unchanged since the last complete check: nothing read
+    assert len(sim.sent("fp_read")) == reads
+
+
+async def test_missing_scene_links_repaired(hass: HomeAssistant, ha_scenes_ready, sim: BridgeSim) -> None:  # noqa: F811
+    hub = ha_scenes_ready
+    kitchen = next(k for k in hub.channels_ if k.ia == "0.0.4")
+    sim.links[("0.0.4", kitchen.obj)] = {}  # factory reset: the link table is empty
+    await hub.check.check_links(force=True)
+    assert list(hub.check.missing_links) == ["0.0.4/1"]
+    assert _issue(hass, "szenen_links_fehlen") is not None
+
+    flow = await repairs.async_create_fix_flow(hass, "szenen_links_fehlen", {"entry_id": hub.entry_id})
+    flow.hass, flow.flow_id, flow.handler = hass, "test", DOMAIN
+    assert (await flow.async_step_init({}))["type"] == "create_entry"
+    assert hub.check.missing_links == {} and _issue(hass, "szenen_links_fehlen") is None
+    s = hub.scenes.ha_scene(EVENING["id"])
+    assert any(int(e[14:18], 16) == s.ga for e in sim.links[("0.0.4", kitchen.obj)].get(kitchen.go("SC", 0), []))
+
+
+async def test_unreadable_member_not_stored(hass: HomeAssistant, ha_scenes_ready, sim: BridgeSim) -> None:  # noqa: F811
+    hub = ha_scenes_ready
+    hub.installation.pop("pruefung_szenen_links", None)
+    sim.nack["0.0.4"] = 1
+    await hub.check.check_links(force=True)
+    assert "pruefung_szenen_links" not in hub.installation  # incomplete: read again next time
+
+
+async def test_repair_fails(hass: HomeAssistant, ha_scenes_ready, sim: BridgeSim) -> None:  # noqa: F811
+    hub = ha_scenes_ready
+    kitchen = next(k for k in hub.channels_ if k.ia == "0.0.4")
+    sim.links[("0.0.4", kitchen.obj)] = {}
+    await hub.check.check_links(force=True)
+    sim.links.pop(("0.0.4", kitchen.obj))
+    sim.nack["0.0.4"] = 1
+    errors = await hub.check.repair_links()
+    assert errors and "Kitchen" in errors[0]
+
+
+async def test_restore_actuator(hass: HomeAssistant, ha_scenes_ready, sim: BridgeSim) -> None:  # noqa: F811
+    hub = ha_scenes_ready
+    kitchen = next(k for k in hub.channels_ if k.ia == "0.0.4")
+    sim.links[("0.0.4", kitchen.obj)] = {}
+    assert await hub.check.restore_actuator("0.0.4") == []
+    assert sim.links[("0.0.4", kitchen.obj)]
+
+
+async def test_devices_answering(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    hub = setup_integration.runtime_data
+    g = next(g for g in hub.installation["geraete"] if g["sn"] == KITCHEN_SN)
+    issue_id = hub.check._id("antwortet_nicht", KITCHEN_SN)
+    for k in hub.channels_:
+        if k.ia == "0.0.4":
+            hub.state_[k.key].known = False
+    hub.check.check_devices()
+    issue = _issue(hass, issue_id)
+    assert issue is not None and issue.is_fixable and KITCHEN_SN not in issue_id  # no plain SN in the ID
+    hub.check.answers("0.0.4")
+    assert _issue(hass, issue_id) is None
+    hub.check.answers("9.9.9")  # unknown address: nothing
+    assert g["ia"] == "0.0.4"
+
+
+async def test_unknown_transmitter(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    hub = setup_integration.runtime_data
+    sim.emit({"ev": "key", "sn": "000a0000f00d", "ga": 3})
+    await hass.async_block_till_done()
+    hub.check.unknown_sender("000a0000f00d")  # reported once
+    hub.check.unknown_sender("")
+    assert _issue(hass, hub.check._id("unbekannter_sender", "000a0000f00d")) is not None
+
+
+async def test_old_issue_ids_with_serial_removed(hass: HomeAssistant, setup_integration) -> None:
+    from custom_components.enet_bridge.check import Check
+
+    ir.async_create_issue(hass, DOMAIN, f"antwortet_nicht_{KITCHEN_SN}", is_fixable=False,
+                          severity=ir.IssueSeverity.WARNING, translation_key="antwortet_nicht")
+    Check(setup_integration.runtime_data)
+    assert _issue(hass, f"antwortet_nicht_{KITCHEN_SN}") is None
+
+
+async def test_link_tables_read_once(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    hub = setup_integration.runtime_data
+    kitchen = next(k for k in hub.channels_ if k.ia == "0.0.4")
+    own = (bytes([1]) + bytes.fromhex(KITCHEN_SN) + bytes([0, 1, 0, 1])).hex()
+    sim.links[("0.0.4", kitchen.obj)] = {1: [own]}
+    for g in hub.installation["geraete"]:
+        g.pop("links", None)
+    await hub.check.check_links_tables()
+    g = next(g for g in hub.installation["geraete"] if g["sn"] == KITCHEN_SN)
+    assert g["links"]["geprueft"] and g["links"]["auffaellig"] == []
+    reads = len([c for c in sim.sent("fp_read") if c["ia"] == "0.0.4"])
+    await hub.check.check_links_tables()  # already read: only the stored result is reported (others: unreadable)
+    assert len([c for c in sim.sent("fp_read") if c["ia"] == "0.0.4"]) == reads
