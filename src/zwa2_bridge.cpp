@@ -92,6 +92,10 @@ void execute(cmdmode::Action a) {
     case cmdmode::Action::RadioReset:
       radioReset();
       passThroughOn = passThroughAlwaysOn;
+      if (!passThroughOn && radioBaud != kRadioBaud) {  // back to the modem driver: its fixed baud rate
+        radioBaud = kRadioBaud;
+        Serial1.updateBaudRate(radioBaud);
+      }
       break;
     case cmdmode::Action::EspBootloader:
       Serial.flush();

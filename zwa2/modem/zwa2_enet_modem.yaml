@@ -1,0 +1,32 @@
+name: eNet radio modem for Home Assistant Connect ZWA-2
+device: EFR32ZG23A020F512GM40
+base_project: src/enet_modem
+filename: "{manifest_name}"
+sdk: "simplicity_sdk:2026.6.2"
+toolchain: "gcc:14.2.1.20241119"
+
+gbl:
+  fw_type: zwa2_enet_modem
+  baudrate: 115200
+  encrypt_key: config/keys/vendor_encrypt.key
+  sign_key: config/keys/vendor_sign.key
+  compression: lzma
+  max_app_end: 0x08044000
+  max_size: 0x30000
+
+config_file:
+  - path: config/keys/vendor_encrypt.key
+    directory: keys
+  - path: config/keys/vendor_sign.key
+    directory: keys
+
+c_defines:
+  # USART0 to the ESP32-S3 USB bridge (same pins as the Z-Wave serial API)
+  SL_IOSTREAM_USART_VCOM_PERIPHERAL: USART0
+  SL_IOSTREAM_USART_VCOM_PERIPHERAL_NO: 0
+  SL_IOSTREAM_USART_VCOM_BAUDRATE: 115200
+  SL_IOSTREAM_USART_VCOM_FLOW_CONTROL_TYPE: usartHwFlowControlNone
+  SL_IOSTREAM_USART_VCOM_TX_PORT: SL_GPIO_PORT_A
+  SL_IOSTREAM_USART_VCOM_TX_PIN: 8
+  SL_IOSTREAM_USART_VCOM_RX_PORT: SL_GPIO_PORT_A
+  SL_IOSTREAM_USART_VCOM_RX_PIN: 7
