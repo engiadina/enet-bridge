@@ -232,9 +232,12 @@ class Catalogue:
             for s in dep.iter("KnxRfDependentValueChannelSetting"):
                 raw = p["typ"]["werte"].get(s.get("dependOnValue"))
                 if s.get("channelTypeID") and raw is not None:
-                    values[str(raw)] = {"kanaltyp": s.get("channelTypeID"),
-                                        "obj": int(s.get("interfaceObjectIndex") or 0),
-                                        "go_offset": int(s.get("groupObjectNumberOffset") or 0)}
+                    # object and GO offset only where the variant moves them: missing = those of the channel itself
+                    # (8-gang switching / 4-gang blind actuator, 4-gang dimmer: issue #43)
+                    values[str(raw)] = {"kanaltyp": s.get("channelTypeID")} | {
+                        key: int(s.get(attr)) for key, attr in (("obj", "interfaceObjectIndex"),
+                                                                ("go_offset", "groupObjectNumberOffset"))
+                        if s.get(attr) is not None}
             if values:
                 out.append({"parameter": {k: p[k] for k in ("katalog_id", "obj", "pid", "start")}
                             | {"kodierung": p["typ"]["kodierung"]}, "werte": values})

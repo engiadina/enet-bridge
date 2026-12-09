@@ -150,6 +150,26 @@ async def _channel_variants(hub: Hub, typ: str, ia: str) -> dict[int, dict[str, 
     return chosen
 
 
+def fix_variant_channels(definitions: dict[str, Any], installation: dict[str, Any]) -> list[str]:
+    """Channels paired before 0.16.14 with a channel variant from the catalogue: object and GO offset of a variant
+    were taken as 0 where the catalogue leaves them out (= those of the channel itself), so channels 5–8 of the
+    8-gang switching actuator and 2–4 of the 4-gang dimmer shared the group objects of channel 1 (issue #43).
+    Restores them from the catalogue; returns the corrected channels ("name Kn")."""
+    fixed = []
+    for g in installation.get("geraete", []):
+        catalogue = {k["nr"]: k for k in (definitions.get(g.get("typ", "")) or {}).get("kanaele", [])}
+        for k in g.get("kanaele", []):
+            c = catalogue.get(k.get("nr"))
+            if c is None or (k.get("obj"), k.get("offset")) != (0, 0) or (c["obj"], c["go_offset"]) == (0, 0):
+                continue
+            own = [v for rule in c.get("varianten", []) for v in rule["werte"].values()
+                   if v["kanaltyp"] == k.get("kanaltyp") and "obj" not in v]
+            if own:
+                k["obj"], k["offset"] = c["obj"], c["go_offset"]
+                fixed.append(f"{g.get('name', g.get('sn'))} K{k['nr']}")
+    return fixed
+
+
 def _type_data(hub: Hub, typ: str, variants: dict[int, dict[str, Any]] | None = None
                ) -> tuple[str, str, list[dict[str, Any]], list[dict[str, Any]]]:
     """Description, role, actuator channels and rocker channels of a type – from the catalogue (channel type, GO
