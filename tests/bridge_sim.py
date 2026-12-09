@@ -325,6 +325,7 @@ class Device:
         self.ia = 0
         self.ga_base = ga_base
         self.learning = learning
+        self.awake_on_request = True  # transmitter: someone presses a key when asked
 
     def _reply(self, apci: int, data: bytes) -> bytes:
         return telegram(self.sn, False, False, self.ia, SRV_IA, apci, data)
@@ -338,7 +339,7 @@ class Device:
             return [self._reply(0x3E2, self.domain)] if self.learning else []
         if apci == 0x3DA and data[3:9] == self.sn:  # read product number
             return [self._reply(0x3DB, data[:3] + self.product)]
-        if apci == 0x3E4 and data[3:9] == self.sn:  # select
+        if apci == 0x3E4 and data[:3] == bytes.fromhex("c35147") and data[3:9] == self.sn:  # select
             return [self._reply(0x3DB, data[:3] + b"\x00")]
         if apci == 0x3EE and data[:6] == self.sn:  # domain write
             self.domain = data[6:12]
@@ -351,10 +352,13 @@ class Device:
         if apci == 0x3DC and data[:6] == self.sn:  # address read
             return [telegram(self.domain, True, False, self.ia, SRV_IA, 0x3DD, self.sn)]
         dst = f[13] << 8 | f[14]
-        if apci == 0x381 and dst == self.ia and self.ia:  # reset to factory state
+        if apci == 0x381 and dst == self.ia and self.ia:  # A_Restart: 02 = factory reset, 06 c = links of channel c
             reply = telegram(self.domain, True, False, self.ia, SRV_IA, 0x3A1, b"")
-            self.domain, self.ia = bytes(6), 0
+            if data[:1] == b"\x02":
+                self.domain, self.ia = bytes(6), 0
             return [reply]
+        if apci == 0x3E4 and data[:3] == bytes.fromhex("c35148") and data[3:9] == self.sn:  # wake a transmitter
+            return [self._reply(0x3DB, data[:3] + b"\x00")] if self.awake_on_request else []
         if apci == 0x2C8 and dst == self.ia and self.ia:  # FuncProp state read: factory entry of GO 1
             entry = bytes([1]) + self.sn + bytes([self.ga_base, 1]) + (1).to_bytes(2, "big")
             return [telegram(self.domain, True, False, self.ia, SRV_IA, 0x2C9, bytes([3, 0x3F, 0]) + entry)]
