@@ -241,9 +241,19 @@ single button via its action select.
 **Pairing.** “+” on the integration → *Add device* → put the device into learn mode (Mini actuators: press the
 button on the device for 4 s). **Removing:** delete the device in Home Assistant; it is reset to factory state.
 
-**Services:** `enet_bridge.geraet_einlernen` (pair), `geraet_entfernen` (remove), `sender_programmieren`
-(program transmitter), `verknuepfungen_lesen` (read and rate the actuators’ link tables), `szene_anlegen` / `szene_loeschen` (eNet scenes), `release` / `reconnect` (free / reopen
-the serial port).
+**Actions** (*Developer tools → Actions*, or in automations and scripts):
+
+| Action | What it does | Fields |
+| --- | --- | --- |
+| `enet_bridge.geraet_einlernen` | Pair a device: put it into learning mode within 2 minutes | `name` (optional) |
+| `enet_bridge.geraet_entfernen` | Reset a device to factory state and remove it from the installation | `device_id` |
+| `enet_bridge.sender_programmieren` | Program a hand-held or wall sender again (press a key on it) | `device_id` |
+| `enet_bridge.verknuepfungen_lesen` | Read and rate the link tables of actuators (returns a response) | `device_id` (optional, several; none = all) |
+| `enet_bridge.szene_anlegen` | Create an eNet scene in the actuators from lamps | `name`, `entity_id` (lights), `lernen` (store the current states, default on) |
+| `enet_bridge.szene_loeschen` | Delete an eNet scene from the actuators | `entity_id` (scene) |
+| `enet_bridge.release` / `enet_bridge.reconnect` | Free / reopen the serial port, e.g. to flash the bridge with another tool | – |
+
+Actions that need the radio fail with a message if no installation is loaded or the bridge does not answer.
 
 ## Troubleshooting
 
@@ -270,6 +280,19 @@ Please open an [issue](https://github.com/engiadina/enet-bridge/issues/new/choos
 
 **Unknown device type** (pairing says “unknown type”): attach the diagnostics as well – they list the product
 number the device reported, so support can be added.
+
+## Removing the integration
+
+1. Optional: make a Home Assistant backup – it contains the installation (devices, keys of the domain, scenes,
+   assignments).
+2. *Settings → Devices & services → eNet Bridge → ⋮ → Delete*.
+3. If installed through HACS: remove *eNet Bridge* in HACS as well and restart Home Assistant.
+
+What stays: the eNet devices keep their configuration – rockers linked directly to actuators keep working, everything
+the bridge did (server keys, scenes, states in Home Assistant) stops. Deleting the integration does **not** reset the
+devices (deleting a single device does). The installation data stays in `/config/.storage/enet_bridge_*` and the
+blueprints in `/config/blueprints/automation/enet_bridge/`; delete them if you do not want to come back. If you came
+from the eNet Server, you can plug it in again; devices paired later through the bridge are unknown to it.
 
 ## Development
 

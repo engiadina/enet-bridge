@@ -262,6 +262,20 @@ def foreign_radio(port: str) -> bool:
     return any(k in name for k in FOREIGN_RADIOS)
 
 
+def port_opens(port: str) -> bool:
+    """Setup check: the port can be opened (exists, permissions, not held by another program; ser2net reachable).
+    Only opened and closed – whether a bridge answers does not matter here (a blank ESP gets its firmware later)."""
+    try:
+        s = serial.serial_for_url(port, do_not_open=True)
+        s.baudrate, s.timeout = 115200, 0.2
+        s.dtr = s.rts = False
+        s.open()
+        s.close()
+    except (OSError, serial.SerialException, ValueError):
+        return False
+    return True
+
+
 def list_ports() -> list[str]:
     """Serial ports without foreign radio modules, preferring stable /dev/serial/by-id paths (runs in the executor)."""
     import glob

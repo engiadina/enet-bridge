@@ -13,6 +13,7 @@ captures alike. This page explains how the project is organised and what to keep
 | `src/` | bridge firmware (ESP32 / ESP32-C6 + CC1101, PlatformIO, Arduino framework) |
 | `src/knxrf.*`, `src/server.*`, `src/rauschen.h` | platform-independent protocol logic with host tests |
 | `test/` | host tests of the protocol logic (`pio test -e native`) |
+| `tests/` | tests of the Home Assistant integration (pytest, see below) |
 | `tools/` | command-line helpers (catalogue import, firmware bundle, radio tests, pairing/linking without HA) |
 | `docs/` | hardware guide, serial interface between bridge and HA (`docs/INTERFACE.md`) |
 
@@ -25,6 +26,10 @@ Important modules of the integration: `hub.py` (central state, sync with the bri
 ## Before you open a pull request
 
 - **Host tests:** `pio test -e native` – all tests must pass. New protocol logic in `src/` gets a test.
+- **Integration tests:** `.venv-test/bin/python -m pytest tests` – all must pass, and the config flow stays fully
+  covered (`--cov=custom_components.enet_bridge.config_flow`). Once:
+  `uv venv --python 3.14 .venv-test && uv pip install --python .venv-test/bin/python -r requirements_test.txt`.
+  Status against the quality scale: `custom_components/enet_bridge/quality_scale.yaml`.
 - **Firmware:** changes in `src/` must build for both chips: `tools/fw_bundle.sh` builds `esp32dev` and
   `xiao_esp32c6` and copies the result into `bridge_fw/`. Bump `kFwVersion` in `src/main.cpp` when the firmware
   changes; the integration updates bridges automatically.

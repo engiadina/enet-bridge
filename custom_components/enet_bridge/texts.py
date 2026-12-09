@@ -297,6 +297,8 @@ TEXTS: dict[str, tuple[str, str]] = {
     "keine_bridge_am_port": ("Am Port antwortet keine eNet-Bridge. Installieren überschreibt den angeschlossenen ESP (ESP32 oder ESP32-C6).",
                              "No eNet bridge answers on the port. Installing overwrites the connected ESP (ESP32 or ESP32-C6)."),
     "firmware_fehler": ("Bridge-Firmware: {err}", "Bridge firmware: {err}"),
+    "port_fehlt": ("Port {port} der Bridge nicht gefunden – Bridge angesteckt?",
+                   "Bridge port {port} not found – is the bridge plugged in?"),
     # --- Parameters -------------------------------------------------------------------------------------
     "verify_fehler": ("{name}: geschrieben {neu}, gelesen {gelesen}", "{name}: written {neu}, read {gelesen}"),
     "zweck_verknuepfungen_kurz": ("Verknüpfungen", "links"),

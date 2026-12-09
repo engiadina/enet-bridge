@@ -230,8 +230,19 @@ Einzeltaste weist man eine Szene über ihre Aktions-Auswahl zu.
 Taste am Gerät 4 s drücken). **Entfernen:** Gerät in Home Assistant löschen; es wird auf Werkszustand
 zurückgesetzt.
 
-**Dienste:** `enet_bridge.geraet_einlernen`, `geraet_entfernen`, `sender_programmieren`, `verknuepfungen_lesen` (Link-Tabellen der Aktoren lesen und bewerten), `szene_anlegen` /
-`szene_loeschen` (eNet-Szenen), `release` / `reconnect` (seriellen Port freigeben / neu öffnen).
+**Aktionen** (*Entwicklerwerkzeuge → Aktionen* oder in Automationen und Skripten):
+
+| Aktion | Was sie tut | Felder |
+| --- | --- | --- |
+| `enet_bridge.geraet_einlernen` | Gerät einlernen: innerhalb von 2 Minuten in den Lernmodus versetzen | `name` (optional) |
+| `enet_bridge.geraet_entfernen` | Gerät auf Werkszustand zurücksetzen und aus der Anlage entfernen | `device_id` |
+| `enet_bridge.sender_programmieren` | Hand- oder Wandsender erneut programmieren (Taste am Sender drücken) | `device_id` |
+| `enet_bridge.verknuepfungen_lesen` | Link-Tabellen der Aktoren lesen und bewerten (liefert eine Antwort) | `device_id` (optional, mehrere; keins = alle) |
+| `enet_bridge.szene_anlegen` | eNet-Szene aus Lampen in den Aktoren anlegen | `name`, `entity_id` (Lampen), `lernen` (aktuelle Zustände speichern, Standard an) |
+| `enet_bridge.szene_loeschen` | eNet-Szene aus den Aktoren löschen | `entity_id` (Szene) |
+| `enet_bridge.release` / `enet_bridge.reconnect` | Seriellen Port freigeben / neu öffnen, z. B. zum Flashen mit einem anderen Werkzeug | – |
+
+Aktionen, die Funk brauchen, brechen mit einer Meldung ab, wenn keine Anlage geladen ist oder die Bridge nicht antwortet.
 
 ## Fehlersuche
 
@@ -260,6 +271,20 @@ Bitte ein [Issue](https://github.com/engiadina/enet-bridge/issues/new/choose) an
 
 **Unbekannter Gerätetyp** (beim Einlernen „Gerätetyp unbekannt“): ebenfalls die Diagnosedaten anhängen – sie
 enthalten die Produktnummer, die das Gerät gemeldet hat, damit es unterstützt werden kann.
+
+## Integration entfernen
+
+1. Optional: ein Home-Assistant-Backup machen – es enthält die Anlage (Geräte, Schlüssel der Domäne, Szenen,
+   Zuordnungen).
+2. *Einstellungen → Geräte & Dienste → eNet Bridge → ⋮ → Löschen*.
+3. Bei Installation über HACS: *eNet Bridge* auch in HACS entfernen und Home Assistant neu starten.
+
+Was bleibt: Die eNet-Geräte behalten ihre Konfiguration – direkt mit Aktoren verknüpfte Wippen funktionieren weiter,
+alles, was die Bridge übernommen hat (Server-Tasten, Szenen, Zustände in Home Assistant), entfällt. Das Löschen der
+Integration setzt die Geräte **nicht** zurück (das Löschen eines einzelnen Geräts schon). Die Anlagendaten bleiben in
+`/config/.storage/enet_bridge_*`, die Blueprints in `/config/blueprints/automation/enet_bridge/`; wer nicht
+zurückkommen will, löscht sie. Wer vom eNet Server kommt, kann ihn wieder einstecken; später über die Bridge
+eingelernte Geräte kennt er nicht.
 
 ## Entwicklung
 
