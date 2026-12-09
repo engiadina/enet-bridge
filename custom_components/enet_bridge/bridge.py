@@ -180,7 +180,10 @@ class Bridge:
         line = (json.dumps(obj, separators=(",", ":")) + "\n").encode()
         if len(line) > 512:
             raise BridgeError("line_too_long", tr("befehl_zu_lang"))
-        self._ser.write(line)
+        try:
+            self._ser.write(line)
+        except (serial.SerialException, OSError) as err:  # unplugged while writing: the reader reconnects
+            raise BridgeError("disconnected", tr("bridge_nicht_verbunden")) from err
         self._remember(">", obj)
 
     def _not_listen_only(self) -> None:
