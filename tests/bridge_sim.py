@@ -34,9 +34,13 @@ class BridgeSim:
         self.silent: set[str] = set()   # IAs of actuators that do not answer (result timeout)
         self.nack: dict[str, int] = {}  # IA → return code of a negative acknowledgement
         self.values: dict[tuple, str] = {}  # (ia, obj, pid, start) → hex value for prop_read / fp_read
+        self.links: dict[tuple[str, int], dict[int, list[str]]] = {}  # (ia, obj) → GO → link table entries (hex)
         self.commands: list[dict[str, Any]] = []
         self.rssi = -60
         self.port: FakeSerial | None = None
+        self.monitor = False
+        self.devices: list[Device] = []  # devices answering raw telegrams (pairing, transmitter programming)
+        self.frames: list[bytes] = []    # raw telegrams sent by the host
         self._config_parts: list[str] = []
 
     # --- helpers for tests -------------------------------------------------------------------------------------------
@@ -111,6 +115,7 @@ class BridgeSim:
         return [self._ok(cid, on=self.server_on)]
 
     def _cmd_monitor(self, cid: int, cmd: dict[str, Any]) -> list[dict[str, Any]]:
+        self.monitor = bool(cmd.get("on"))
         return [self._ok(cid)]
 
     def _cmd_diag(self, cid: int, cmd: dict[str, Any]) -> list[dict[str, Any]]:
@@ -182,6 +187,15 @@ class BridgeSim:
                             start=cmd.get("start"))
 
     def _cmd_fp_read(self, cid: int, cmd: dict[str, Any]) -> list[dict[str, Any]]:
+        if cmd.get("pid") == 63 and (cmd.get("ia"), cmd.get("obj")) in self.links:  # link table: 00 00 GO idx
+            data = bytes.fromhex(cmd.get("data", ""))
+            table = self.links[(cmd["ia"], cmd["obj"])]
+            go, idx = data[2], data[3]
+            entries = table.get(go, [])
+            if idx < len(entries):
+                return self._result(cid, cmd, type="fp_read", obj=cmd["obj"], pid=63, value=entries[idx])
+            return [self._ok(cid), {"ev": "result", "id": cid, "ok": False, "ia": cmd["ia"], "err": "nack", "rc": 255,
+                                    "type": "fp_read", "tries": 1}]
         key = (cmd.get("ia"), cmd.get("obj"), cmd.get("pid"), cmd.get("data"))
         if key in self.values:
             return self._result(cid, cmd, type="fp_read", obj=cmd.get("obj"), pid=cmd.get("pid"),
@@ -203,7 +217,17 @@ class BridgeSim:
         return self._result(cid, cmd, type="set", handle=cmd.get("handle"))
 
     def _cmd_send(self, cid: int, cmd: dict[str, Any]) -> list[dict[str, Any]]:
-        return [self._ok(cid)]
+        """A raw telegram: the simulated devices on the air answer it (seen by the host in monitor mode)."""
+        out: list[dict[str, Any]] = [self._ok(cid)]
+        frame = bytes.fromhex(cmd.get("frame", ""))
+        self.frames.append(frame)
+        for device in self.devices:
+            if device.offset is not None and device.offset != self.freq_offset:
+                continue  # the bridge is off frequency for this device: it does not hear it
+            for reply in device.receive(frame):
+                if self.monitor:
+                    out.append({"ev": "telegram", "dir": "rx", "data": reply.hex(), "rssi": self.rssi})
+        return out
 
     def _cmd_reboot(self, cid: int, cmd: dict[str, Any]) -> list[dict[str, Any]]:
         return [self._ok(cid)]
@@ -268,3 +292,77 @@ class FakeSerial:
             else:
                 self._sim.commands.append(cmd)
         return len(data)
+
+
+# --- eNet devices on the air (raw telegrams) ---------------------------------------------------------------------
+
+SRV_IA = 0x7FFF
+
+
+def telegram(addr: bytes, doa: bool, group: bool, src: int, dst: int, apci: int, data: bytes) -> bytes:
+    """KNX RF telegram without CRCs (layout as knxrf.h)."""
+    b = bytearray([0, 0x44, 0xFF, 0x02]) + addr
+    b += bytes([0x00, src >> 8, src & 255, dst >> 8, dst & 255, (0x80 if group else 0) | 6 << 4 | (1 if doa else 0),
+                (apci >> 8) & 3, apci & 255]) + data
+    b[0] = len(b) - 1
+    return bytes(b)
+
+
+class Device:
+    """An eNet device in factory state that can be paired: answers the server's search while in learning mode, takes
+    over domain and address, reports its product number and GA base."""
+
+    @classmethod
+    def paired(cls, sn: str, product: str, domain: str, ia: str) -> Device:
+        """A device that belongs to the installation already."""
+        d = cls(sn, product, learning=False)
+        a, b, c = (int(x) for x in ia.split("."))
+        d.domain, d.ia = bytes.fromhex(domain), a << 12 | b << 8 | c
+        return d
+
+    def __init__(self, sn: str, product: str, ga_base: int = 1, learning: bool = True) -> None:
+        self.sn = bytes.fromhex(sn)
+        self.product = bytes.fromhex(product)  # as the device reports it: ffff + 4 bytes
+        self.domain = bytes(6)
+        self.ia = 0
+        self.ga_base = ga_base
+        self.learning = learning
+        self.awake_on_request = True  # transmitter: someone presses a key when asked
+        self.offset: int | None = None  # frequency correction the bridge needs to hear this device (None: any)
+
+    def _reply(self, apci: int, data: bytes) -> bytes:
+        return telegram(self.sn, False, False, self.ia, SRV_IA, apci, data)
+
+    def receive(self, f: bytes) -> list[bytes]:
+        if len(f) < 18:
+            return []
+        apci = (f[16] & 3) << 8 | f[17]
+        data = f[18:]
+        if apci == 0x3E3:  # search
+            return [self._reply(0x3E2, self.domain)] if self.learning else []
+        if apci == 0x3DA and data[3:9] == self.sn:  # read product number
+            return [self._reply(0x3DB, data[:3] + self.product)]
+        if apci == 0x3E4 and data[:3] == bytes.fromhex("c35147") and data[3:9] == self.sn:  # select
+            return [self._reply(0x3DB, data[:3] + b"\x00")]
+        if apci == 0x3EE and data[:6] == self.sn:  # domain write
+            self.domain = data[6:12]
+            return []
+        if apci == 0x3EC and data[:6] == self.sn:  # domain read
+            return [self._reply(0x3ED, self.sn + self.domain)]
+        if apci == 0x3DE and data[:6] == self.sn:  # address write
+            self.ia = int.from_bytes(data[6:8], "big")
+            return []
+        if apci == 0x3DC and data[:6] == self.sn:  # address read
+            return [telegram(self.domain, True, False, self.ia, SRV_IA, 0x3DD, self.sn)]
+        dst = f[13] << 8 | f[14]
+        if apci == 0x381 and dst == self.ia and self.ia:  # A_Restart: 02 = factory reset, 06 c = links of channel c
+            reply = telegram(self.domain, True, False, self.ia, SRV_IA, 0x3A1, b"")
+            if data[:1] == b"\x02":
+                self.domain, self.ia = bytes(6), 0
+            return [reply]
+        if apci == 0x3E4 and data[:3] == bytes.fromhex("c35148") and data[3:9] == self.sn:  # wake a transmitter
+            return [self._reply(0x3DB, data[:3] + b"\x00")] if self.awake_on_request else []
+        if apci == 0x2C8 and dst == self.ia and self.ia:  # FuncProp state read: factory entry of GO 1
+            entry = bytes([1]) + self.sn + bytes([self.ga_base, 1]) + (1).to_bytes(2, "big")
+            return [telegram(self.domain, True, False, self.ia, SRV_IA, 0x2C9, bytes([3, 0x3F, 0]) + entry)]
+        return []
