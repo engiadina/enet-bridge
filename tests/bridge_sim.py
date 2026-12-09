@@ -222,6 +222,8 @@ class BridgeSim:
         frame = bytes.fromhex(cmd.get("frame", ""))
         self.frames.append(frame)
         for device in self.devices:
+            if device.offset is not None and device.offset != self.freq_offset:
+                continue  # the bridge is off frequency for this device: it does not hear it
             for reply in device.receive(frame):
                 if self.monitor:
                     out.append({"ev": "telegram", "dir": "rx", "data": reply.hex(), "rssi": self.rssi})
@@ -326,6 +328,7 @@ class Device:
         self.ga_base = ga_base
         self.learning = learning
         self.awake_on_request = True  # transmitter: someone presses a key when asked
+        self.offset: int | None = None  # frequency correction the bridge needs to hear this device (None: any)
 
     def _reply(self, apci: int, data: bytes) -> bytes:
         return telegram(self.sn, False, False, self.ia, SRV_IA, apci, data)
