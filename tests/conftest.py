@@ -43,6 +43,7 @@ def mock_setup_entry() -> Generator[AsyncMock]:
 import asyncio  # noqa: E402
 from types import SimpleNamespace  # noqa: E402
 
+from homeassistant.config_entries import ConfigEntryState  # noqa: E402
 from homeassistant.core import HomeAssistant  # noqa: E402
 from pytest_homeassistant_custom_component.common import MockConfigEntry  # noqa: E402
 
@@ -154,9 +155,14 @@ async def setup_entry(hass: HomeAssistant, port: str, sim: BridgeSim, installati
 
 async def wait_synced(hass: HomeAssistant, entry: MockConfigEntry, sim: BridgeSim, count: int = 1) -> None:
     """Until the count-th synchronisation (hello) has finished."""
-    hub = entry.runtime_data
-    await wait_for(hass, lambda: len(sim.sent("hello")) >= count and hub._sync_task is not None
-                   and hub._sync_task.done(), "sync")
+    def synced() -> bool:
+        # read the hub every time: a reload (e.g. after deleting a scene) unloads the entry for a moment and
+        # creates a new hub
+        hub = getattr(entry, "runtime_data", None)
+        return (entry.state is ConfigEntryState.LOADED and hub is not None and len(sim.sent("hello")) >= count
+                and hub._sync_task is not None and hub._sync_task.done())
+
+    await wait_for(hass, synced, "sync")
     await hass.async_block_till_done()
 
 
