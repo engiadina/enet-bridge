@@ -148,3 +148,34 @@ async def test_our_stick_on_a_new_port_is_followed(hass: HomeAssistant) -> None:
             DOMAIN, context={"source": config_entries.SOURCE_USB}, data=_usb(description="eNet Bridge"))
     assert result["type"] is FlowResultType.ABORT
     assert entry.data[CONF_PORT] == OURS
+
+
+def _freq_sensor(hass: HomeAssistant, entry) -> str | None:
+    from homeassistant.helpers import entity_registry as er
+    return er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_frequenzkorrektur")
+
+
+@pytest.mark.usefixtures("fake_serial", "unload_after")
+async def test_frequency_correction_only_for_cc1101(hass: HomeAssistant, port: str, sim: BridgeSim, flash) -> None:
+    entry = await setup_entry(hass, port, sim)
+    await wait_for(hass, lambda: _freq_sensor(hass, entry) is not None, "frequency correction sensor")
+
+
+@pytest.mark.usefixtures("fake_serial", "flash", "unload_after")
+async def test_no_frequency_correction_on_a_zwa2(hass: HomeAssistant, port: str, sim: BridgeSim) -> None:
+    """A ZWA-2 needs no frequency correction: no sensor, and one left from a CC1101 bridge is removed."""
+    from homeassistant.helpers import entity_registry as er
+    sim.zwa2 = True
+    entry = MockConfigEntry(domain=DOMAIN, unique_id="000a12345678", title="eNet 000a12345678",
+                            data={CONF_PORT: port, "anlage_daten": make_installation()})
+    entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create("sensor", DOMAIN, f"{entry.entry_id}_frequenzkorrektur",
+                                          config_entry=entry)
+    from pathlib import Path
+    config_dir = Path(port).parent / "config"
+    config_dir.mkdir(exist_ok=True)
+    (config_dir / "configuration.yaml").touch()
+    hass.config.config_dir = str(config_dir)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await wait_for(hass, lambda: hass.states.get(LED) is not None, "ZWA-2 recognised")
+    assert _freq_sensor(hass, entry) is None

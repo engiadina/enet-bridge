@@ -9,13 +9,15 @@ from homeassistant.const import (LIGHT_LUX, SIGNAL_STRENGTH_DECIBELS_MILLIWATT, 
                                  UnitOfApparentPower, UnitOfElectricCurrent, UnitOfElectricPotential, UnitOfEnergy,
                                  UnitOfPower, UnitOfReactivePower, UnitOfTime)
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import EnetConfigEntry, _part_info, bridge_info, channel_info, device_info_for
 from .calibration import calibration
 from .measurements import KIND_MOTION, KIND_ENERGY, VALUES
-from .const import SENSOR_TYPES
+from .const import DOMAIN, SENSOR_TYPES
 from .entity import EnetEntity, EnetParamEntity, param_entities
 from .visibility import filtered
 
@@ -37,8 +39,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnetConfigEntry,
     entities += [MeasuredValue(hub, g, k, "helligkeit") for g, k in hub.measurements.channels_(KIND_MOTION)]
     # exist only while measuring (visibility.py)
     entities += [cls(hub, k) for k in hub.blinds for cls in (Measuring, MeasuringTime)]
-    entities += [FrequencyCorrection(hub), Programming(hub)]
+    entities += [Programming(hub)]
     async_add_entities(entities)
+
+    # Frequency correction only for CC1101 bridges (they report freq_offset); a ZWA-2 needs none (measured: as
+    # close to the actuators as a calibrated CC1101) – there an existing sensor is removed. Known after the hello.
+    @callback
+    def frequency_sensor() -> None:
+        radio = hub.bridge.info.get("radio") or {}
+        if done or not radio:
+            return
+        done.append(True)
+        if "freq_offset" in radio:
+            async_add_entities([FrequencyCorrection(hub)])
+            return
+        registry = er.async_get(hass)
+        if entity_id := registry.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_frequenzkorrektur"):
+            registry.async_remove(entity_id)
+
+    done: list[bool] = []
+    entry.async_on_unload(async_dispatcher_connect(hass, hub.signal("bridge"), frequency_sensor))
+    frequency_sensor()
 
 
 class Measuring(EnetEntity, SensorEntity):
