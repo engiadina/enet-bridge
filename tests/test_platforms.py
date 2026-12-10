@@ -225,15 +225,10 @@ async def test_update_install_silent_zwa2(hass: HomeAssistant, setup_integration
     """A ZWA-2 with our firmware that does not answer: the ZWA-2 package (command mode), not esptool's chip
     detection – that leaves the stick in the ROM bootloader."""
     hub = setup_integration.runtime_data
-    hub.no_bridge = True
-    with patch("custom_components.enet_bridge.hub.zwa2.is_ours", return_value=True):
-        await _call(hass, "update", "install", "update.enet_bridge_bridge_firmware")
-    assert flash.call_args.args[1] == "zwa2"
-    await wait_for(hass, lambda: hub.bridge.connected and not hub.flashing, "reconnected")
-    hub.no_bridge = True
-    async_dispatcher_send(hass, hub.signal("bridge"))
-    await hass.async_block_till_done()
-    flash.reset_mock()
-    await _call(hass, "update", "install", "update.enet_bridge_bridge_firmware")
-    assert flash.call_args.args[1] is None  # any other blank ESP: esptool detects the chip
-    await wait_for(hass, lambda: hub.bridge.connected, "reconnected")
+    for ours, package in ((True, "zwa2"), (False, None)):  # any other blank ESP: esptool detects the chip
+        await wait_for(hass, lambda: hub.bridge.connected and not hub.flashing, "connected")
+        flash.reset_mock()
+        hub.no_bridge = True
+        with patch("custom_components.enet_bridge.hub.zwa2.is_ours", return_value=ours):
+            await hub.update_firmware()
+        assert flash.call_args.args[1] == package
