@@ -178,7 +178,13 @@ bridge*; choose *eNet bridge* (or start the integration's setup and pick *Conver
 Confirm that Z-Wave on the stick is lost (remove it from Z-Wave JS first if it was in use). The integration writes the
 radio modem firmware and then the bridge firmware, about half a minute; do not unplug the stick meanwhile. Afterwards
 it appears as *eNet Bridge* and is offered as bridge port – for an installation that already runs, choose it under
-*Reconfigure*. Updates of both chips come with the integration, like for the other bridges.
+*Reconfigure*.
+
+**Updates:** both firmwares are part of the integration – the bridge firmware for the ESP32-S3 and the radio modem
+firmware for the EFR32ZG23 (`bridge_fw/zwa2/modem.gbl`), so they come with every HACS update or release; there is
+nothing to download separately. After each connection Home Assistant compares the versions the bridge reports with
+the bundled ones and installs what is outdated, each chip on its own: the modem through the bootloader of the radio
+chip (about 15 seconds), the bridge firmware over USB like on the other bridges.
 
 <img src="bilder/ha-zwa2.png" width="720" alt="Device page of a converted ZWA-2 in Home Assistant: firmware, radio
 modem, status LED">
