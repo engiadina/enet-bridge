@@ -146,7 +146,7 @@ Three ways, all connected by USB to the Home Assistant host and running the same
 <img src="docs/bilder/zwa2.jpg" width="200" align="right" alt="Home Assistant Connect ZWA-2 with eNet bridge
 firmware, LED green = ready">
 
-On the XIAO an external LED at pin D0 flashes on radio traffic – its own LED is not used. The CUL32 shows radio traffic with its blue LED.
+On the XIAO an external LED at pin D0 flashes on radio traffic – its own LED is not used. The CUL32 shows radio traffic with its blue LED. Both can be switched off in Home Assistant (*Status LED* of the bridge).
 
 Parts list, wiring, antenna and measurements: **[docs/HARDWARE.md](docs/HARDWARE.md)**.
 

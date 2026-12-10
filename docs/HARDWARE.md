@@ -74,7 +74,8 @@ radio module differs.
 
 Optional **external LED** that flashes on radio traffic (the XIAO's own yellow LED stays off): D0 (GPIO 0)
 → 330 Ω → LED anode, LED cathode → GND. The CUL32 has no external LED: its blue LED shows radio traffic, GPIO 0 is
-used by busware's Ethernet add-on board NET4CUL, and GPIO 6/7 are kept free for a future use.
+used by busware's Ethernet add-on board NET4CUL, and GPIO 6/7 are kept free for a future use. The radio LED can be
+switched off in Home Assistant: *Status LED* of the bridge (on/off, stored in the bridge; firmware 0.8.38+).
 
 XIAO pins D1 and D4–D7 stay free. Its only USB-C socket is the chip’s native USB, which shows up as
 `/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_…`. The XIAO’s own antenna (or u.FL socket) is for

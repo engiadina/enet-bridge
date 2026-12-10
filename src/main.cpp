@@ -42,7 +42,7 @@
 #include "esp_efuse.h"
 #endif
 
-static const char* kFwVersion = "0.8.37";
+static const char* kFwVersion = "0.8.38";
 static const int kProtoVersion = 1;
 #if defined(ENET_BOARD_ZWA2)
 static const char* kNoRadio = "Funkmodem (ZG23) nicht erkannt";
@@ -170,12 +170,14 @@ static bool setClock(const char* iso) {
 // unused there.
 static uint32_t ledOffAt = 0;
 static bool ledOn = false;
+static bool ledUserOn = true;  // LED on/off from Home Assistant (command led, NVS "ledon"); ZWA-2: status LED
 static void ledSet(bool on) {
   if (PIN_LED2 >= 0) digitalWrite(PIN_LED2, on ? LED2_ON : !LED2_ON);
   if (pinLed3 >= 0) digitalWrite(pinLed3, on ? LED3_ON : !LED3_ON);
 }
+static bool hasRadioLed() { return PIN_LED2 >= 0 || pinLed3 >= 0; }
 static void ledFlash() {
-  if (PIN_LED2 < 0 && pinLed3 < 0) return;
+  if (!hasRadioLed() || !ledUserOn) return;
   ledSet(true);
   ledOn = true;
   ledOffAt = millis() + 40;
@@ -660,8 +662,7 @@ static void readBoardData() {
 }
 
 #if defined(ENET_BOARD_ZWA2)
-static bool ledUserOn = true;  // status LED of the ZWA-2 (ledStatus), from Home Assistant
-static uint8_t ledBrightness = 255;
+static uint8_t ledBrightness = 255;  // status LED of the ZWA-2 (ledStatus), from Home Assistant
 #endif
 static void fillRadio(JsonObject r) {
 #if defined(ENET_BOARD_ZWA2)
@@ -682,6 +683,7 @@ static void fillRadio(JsonObject r) {
   if (factoryFoffValid) r["freq_factory"] = factoryFoff;  // CUL32: start value from production
   if (estN) r["freqest"] = (float)estSum / estN;  // mean deviation (steps), FSCTRL0 += freqest
   r["freqest_n"] = estN;
+  if (hasRadioLed()) r["led"].to<JsonObject>()["on"] = ledUserOn;  // radio LED: on/off only
 #endif
 }
 
@@ -908,24 +910,28 @@ static void handleJson(const char* line) {
     d["ok"] = true;
     fillRadio(d["radio"].to<JsonObject>());
     emit(d);
-#if defined(ENET_BOARD_ZWA2)
   } else if (!strcmp(cmd, "led")) {
-    // {"on"?, "brightness"? 1..255} – status LED of the ZWA-2, stored
+    // {"on"?, "brightness"? 1..255} – ZWA-2: status LED with brightness; CC1101 boards: radio LED on/off
+    // (brightness is ignored there), stored
     if (in["on"].is<bool>()) ledUserOn = in["on"].as<bool>();
+#if defined(ENET_BOARD_ZWA2)
     if (!in["brightness"].isNull()) {
       const int v = in["brightness"] | -1;
       if (v < 1 || v > 255) return replyErr(id, "bad_args", "brightness 1..255");
       ledBrightness = (uint8_t)v;
     }
-    prefs.putBool("ledon", ledUserOn);
     prefs.putUChar("ledb", ledBrightness);
     ledStatus(millis(), true);
+#else
+    if (!hasRadioLed()) return replyErr(id, "not_supported", "keine LED");
+    if (!ledUserOn) ledSet(false);
+#endif
+    prefs.putBool("ledon", ledUserOn);
     JsonDocument d;
     d["re"] = id;
     d["ok"] = true;
     fillRadio(d["radio"].to<JsonObject>());
     emit(d);
-#endif
   } else if (!strcmp(cmd, "monitor")) {
     monitor = in["on"] | false;
     replyOk(id);
@@ -1196,10 +1202,10 @@ void setup() {
   ledSet(false);
   bridgeIo.server = &server;
   prefs.begin("enet", false);
+  ledUserOn = prefs.getBool("ledon", true);
 #if defined(ENET_BOARD_ZWA2)
   zwa2::begin(kFwVersion, false);  // command mode of the USB bridge; starts the UART to the radio chip
   radioOk = radio.begin(Serial1);
-  ledUserOn = prefs.getBool("ledon", true);
   ledBrightness = prefs.getUChar("ledb", 255);
 #else
   freqOffset = prefs.getChar("foff", factoryFoffValid ? factoryFoff : CC1101_FREQ_OFFSET);
