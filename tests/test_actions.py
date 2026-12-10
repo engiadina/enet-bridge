@@ -15,7 +15,7 @@ from custom_components.enet_bridge.bridge import BridgeError
 from custom_components.enet_bridge.const import DOMAIN
 
 from .bridge_sim import BridgeSim
-from .conftest import wait_synced
+from .conftest import wait_synced, wait_for
 
 KITCHEN_SN, SENDER_SN, LIVING_SN = "000a00000004", "000a00000009", "000a00000005"
 
@@ -80,8 +80,9 @@ async def test_remove_action_errors(hass: HomeAssistant, setup_integration) -> N
 async def test_scene_actions(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
     hellos = len(sim.sent("hello"))
     await _call(hass, "szene_anlegen", {"name": "Evening", ATTR_ENTITY_ID: ["light.kitchen"], "lernen": False})
-    await wait_synced(hass, setup_integration, sim, count=hellos + 1)  # reloaded: the scene entity exists
+    await wait_synced(hass, setup_integration, sim, count=hellos + 1)  # reloaded
     hub = setup_integration.runtime_data
+    await wait_for(hass, lambda: _scene_entity(hass, hub) is not None, "scene entity")
     s = next(s for s in hub.scenes.scenes if s.name == "Evening")
     with pytest.raises(ServiceValidationError):  # not a light of the bridge
         await _call(hass, "szene_anlegen", {"name": "x", ATTR_ENTITY_ID: ["light.nowhere"]})
@@ -97,12 +98,15 @@ async def test_scene_actions(hass: HomeAssistant, setup_integration, sim: Bridge
         await _hub_scene_delete(hass, hub)
 
 
-async def _hub_scene_delete(hass: HomeAssistant, hub) -> None:
+def _scene_entity(hass: HomeAssistant, hub) -> str | None:
+    """The scene entity: a Home Assistant scene (scenes.yaml) with an eNet part, not an entity of the entry."""
     from homeassistant.helpers import entity_registry as er
 
-    scene_eid = next(e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), hub.entry_id)
-                     if e.domain == "scene")
-    await _call(hass, "szene_loeschen", {ATTR_ENTITY_ID: scene_eid})
+    return next((e.entity_id for e in er.async_get(hass).entities.values() if e.domain == "scene"), None)
+
+
+async def _hub_scene_delete(hass: HomeAssistant, hub) -> None:
+    await _call(hass, "szene_loeschen", {ATTR_ENTITY_ID: _scene_entity(hass, hub)})
 
 
 async def test_delete_device_refusals(hass: HomeAssistant, setup_integration) -> None:
