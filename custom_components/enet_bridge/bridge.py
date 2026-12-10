@@ -18,6 +18,7 @@ from typing import Any
 
 import serial
 
+from . import zwa2
 from .texts import tr
 
 _LOGGER = logging.getLogger(__name__)
@@ -62,7 +63,7 @@ class Bridge:
         # serial_for_url: device path or a network URL (socket://host:port for ser2net raw, rfc2217://host:port)
         s = serial.serial_for_url(self.port, do_not_open=True)
         s.baudrate, s.timeout = 115200, 0.2
-        s.dtr = s.rts = False  # otherwise reset (on Linux the ESP restarts on open anyway)
+        _line_state(s, self.port)
         s.open()
         self._ser = s
 
@@ -275,13 +276,21 @@ def foreign_radio(port: str) -> bool:
     return any(k in name for k in FOREIGN_RADIOS)
 
 
+def _line_state(s, port: str) -> None:
+    """DTR/RTS before opening. ESP32 boards with an auto-reset circuit: both off, otherwise the ESP resets (on Linux
+    it restarts on open anyway). ZWA-2 with our firmware (TinyUSB CDC of the ESP32-S3): DTR on – TinyUSB sends nothing
+    while DTR is off (host "not connected"); DTR on with RTS off is no reset or bootloader sequence there."""
+    s.dtr = zwa2.is_ours(port)
+    s.rts = False
+
+
 def port_opens(port: str) -> bool:
     """Setup check: the port can be opened (exists, permissions, not held by another program; ser2net reachable).
     Only opened and closed – whether a bridge answers does not matter here (a blank ESP gets its firmware later)."""
     try:
         s = serial.serial_for_url(port, do_not_open=True)
         s.baudrate, s.timeout = 115200, 0.2
-        s.dtr = s.rts = False
+        _line_state(s, port)
         s.open()
         s.close()
     except (OSError, serial.SerialException, ValueError):
