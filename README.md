@@ -101,7 +101,7 @@ Tested in two installations:
 |---|---|
 | Switching actuators | Mini 1-gang (SA1M, SA1MP – also sold by Steinel as 032838, labelled 5424 00 /100), Mini 2-gang (SA2M), intermediate plug (SA1Z) |
 | Dimming actuators | Mini dimmer (DA1M), DALI Mini (SD1M) |
-| Transmitters | Wall transmitter 3-gang (WS3BG), hand-held transmitter 4-gang (HS4); the other Gira and Jung wall and hand-held transmitters (1–4 rockers, e.g. 5331, 5350–5354, Jung FM 4001–4004 M, FM.. 5001–5004 M) are programmed the same way |
+| Transmitters | Wall transmitter 3-gang (WS3BG), hand-held transmitter 4-gang (HS4); the other Gira and Jung wall and hand-held transmitters (1–4 rockers, e.g. 5331, 5350–5354, Jung FM 4001–4004 M, FM.. 5001–5004 M, Steinel hand-held transmitter 2-gang 032821) are programmed the same way |
 | Blind/shutter actuators | Mini (5427 00): up/down/stop, position, slats, travel time measurement, rocker of a transmitter |
 | Sensors | Sun/twilight sensor (SF1S, Jung FM FS 1 S) |
 | DIN-rail actuators (confirmed by a user, [#43](https://github.com/engiadina/enet-bridge/issues/43)) | Switching actuator 8-gang (5435 00, Jung FM AS 816 REG) in switching mode, dimming actuator 4-gang (5431 00, Jung FM UD 420250 REG) |
