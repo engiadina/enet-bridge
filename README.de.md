@@ -99,7 +99,7 @@ Getestet in zwei Anlagen:
 
 | Art | Geräte |
 |---|---|
-| Schaltaktoren | Mini 1fach (SA1M, SA1MP), Mini 2fach (SA2M), Zwischenstecker (SA1Z) |
+| Schaltaktoren | Mini 1fach (SA1M, SA1MP – auch von Steinel als 032838, Aufdruck 5424 00 /100), Mini 2fach (SA2M), Zwischenstecker (SA1Z) |
 | Dimmaktoren | Mini-Dimmer (DA1M), DALI Mini (SD1M) |
 | Sender | Wandsender 3fach (WS3BG), Handsender 4fach (HS4); die übrigen Wand- und Handsender von Gira und Jung (1–4 Wippen, z. B. 5331, 5350–5354, Jung FM 4001–4004 M, FM.. 5001–5004 M) werden genauso programmiert |
 | Jalousieaktoren | Mini (5427 00): Auf/Ab/Stopp, Position, Lamelle, Fahrzeit einmessen, Wippe eines Senders |
