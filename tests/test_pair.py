@@ -48,9 +48,11 @@ async def test_pair_skips_a_device_of_another_installation(hass: HomeAssistant, 
 
 async def test_pair_unknown_product(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
     sim.devices.append(Device(NEW_SN, "ffff99999901"))
+    hellos = len(sim.sent("hello"))
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call(DOMAIN, "geraet_einlernen", {}, blocking=True)
-    assert NEW_SN in setup_integration.runtime_data.unknown_devices
+    await wait_synced(hass, setup_integration, sim, count=hellos + 1)  # every pairing attempt reloads the entry
+    assert NEW_SN in setup_integration.runtime_data.unknown_devices  # kept for the diagnostics
 
 
 DOMAIN_ID = "000a12345678"
