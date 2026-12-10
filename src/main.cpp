@@ -42,7 +42,7 @@
 #include "esp_efuse.h"
 #endif
 
-static const char* kFwVersion = "0.8.38";
+static const char* kFwVersion = "0.8.39";
 static const int kProtoVersion = 1;
 #if defined(ENET_BOARD_ZWA2)
 static const char* kNoRadio = "Funkmodem (ZG23) nicht erkannt";
@@ -110,9 +110,18 @@ static bool parseIA(const char* s, uint16_t& ia) {
 
 static void iaStr(uint16_t ia, char* out) { sprintf(out, "%u.%u.%u", ia >> 12, (ia >> 8) & 15, ia & 255); }
 
+// One line per message, written in one piece (not character by character): fewer USB packets, and a line is
+// never cut by another writer in between.
 static void emit(JsonDocument& d) {
-  serializeJson(d, Serial);
-  Serial.write('\n');
+  static char buf[1536];
+  size_t n = serializeJson(d, buf, sizeof(buf) - 1);
+  if (n == 0 || n >= sizeof(buf) - 1) {  // too long for the buffer: stream it as before
+    serializeJson(d, Serial);
+    Serial.write('\n');
+    return;
+  }
+  buf[n++] = '\n';
+  Serial.write((const uint8_t*)buf, n);
 }
 
 static void replyOk(uint32_t id) {
@@ -1187,8 +1196,10 @@ void setup() {
 #if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE  // native USB (e.g. XIAO ESP32-C6): buffer events, do not block
   Serial.setTxBufferSize(4096);                    // without a host
   Serial.setTxTimeoutMs(0);
-#elif ARDUINO_USB_CDC_ON_BOOT  // TinyUSB CDC (ZWA-2): fixed TX buffer, do not block without a host
-  Serial.setTxTimeoutMs(0);
+#elif ARDUINO_USB_CDC_ON_BOOT  // TinyUSB CDC (ZWA-2): 64-byte TX FIFO. With timeout 0 the bytes beyond a full FIFO
+  // were dropped (replies cut in the middle, seen on the device). TinyUSB writes only while the host has the port
+  // open (DTR), so without a host a write returns at once – the timeout cannot block there.
+  Serial.setTxTimeoutMs(100);
 #endif
   Serial.begin(SERIAL_BAUD);
   delay(300);
