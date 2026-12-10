@@ -28,6 +28,7 @@ class BridgeSim:
         self.zwa2 = False  # behave like a Home Assistant Connect ZWA-2 (ESP32-S3 + ZG23 radio modem)
         self.modem = "0.2.0"
         self.led = {"on": True, "brightness": 255}
+        self.radio_led = False  # CC1101 bridge with a radio LED (CUL32, XIAO with LED at D0): reports led {on}
         self.calibrated = True
         self.freq_offset = 0
         self.freqest, self.freqest_n = 0.0, 0  # mean frequency deviation of received telegrams (FSCTRL0 steps)
@@ -63,7 +64,8 @@ class BridgeSim:
         return {
             "product": "enet-bridge", "fw": self.fw, "proto": 1, "chip": "esp32c6", "id": "a0b1c2d3e4f5",
             "radio": {"ok": self.radio_ok, "version": 0x14, "freq_offset": self.freq_offset,
-                      "calibrated": self.calibrated, "freqest": self.freqest, "freqest_n": self.freqest_n},
+                      "calibrated": self.calibrated, "freqest": self.freqest, "freqest_n": self.freqest_n}
+            | ({"led": {"on": self.led["on"]}} if self.radio_led else {}),
             "server": {"on": self.server_on}, "config": dict(self.config), "queue": {"len": 0, "max": 32},
             "clock": True, "uptime_s": 1,
         } | (self._zwa2_info() if self.zwa2 else {})

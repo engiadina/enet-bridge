@@ -32,10 +32,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnetConfigEntry,
     hub = entry.runtime_data
     async_add_entities([EnetLight(hub, k) for k in hub.channels_])
 
-    # Status LED only on a ZWA-2 – known after the first hello, which may come after the platform setup
+    # Status LED of bridges that report one (firmware 0.8.38+; ZWA-2 since 0.8.34) – known after the first hello,
+    # which may come after the platform setup
     @callback
     def add_led() -> None:
-        if hub.is_zwa2 and not added:
+        if "led" in hub.bridge.info.get("radio", {}) and not added:
             added.append(True)
             async_add_entities([StatusLed(hub)])
 
@@ -45,19 +46,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnetConfigEntry,
 
 
 class StatusLed(EnetEntity, LightEntity):
-    """Status LED of a Home Assistant Connect ZWA-2 (green = ready, red = no configuration, flash per telegram):
-    on/off and brightness; the colours are set by the bridge."""
+    """LED of the bridge. ZWA-2: status LED (green = ready, red = no configuration, flash per telegram) with
+    brightness; the colours are set by the bridge. CC1101 bridges (CUL32, XIAO with LED at D0): radio LED that
+    flashes on radio traffic, on/off only."""
 
     _attr_translation_key = "status_led"
     _attr_entity_category = EntityCategory.CONFIG
     _attr_icon = "mdi:led-on"
-    _attr_color_mode = ColorMode.BRIGHTNESS
-    _attr_supported_color_modes = {ColorMode.BRIGHTNESS}
 
     def __init__(self, hub: Hub) -> None:
         super().__init__(hub)
         self._attr_unique_id = f"{hub.entry_id}_status_led"
         self._attr_device_info = bridge_info(hub)
+        mode = ColorMode.BRIGHTNESS if "brightness" in self._led else ColorMode.ONOFF
+        self._attr_color_mode = mode
+        self._attr_supported_color_modes = {mode}
 
     @property
     def _led(self) -> dict[str, Any]:
@@ -73,7 +76,7 @@ class StatusLed(EnetEntity, LightEntity):
 
     @property
     def brightness(self) -> int | None:
-        return self._led.get("brightness")
+        return self._led.get("brightness") if self._attr_color_mode == ColorMode.BRIGHTNESS else None
 
     async def _set(self, **fields: Any) -> None:
         try:
@@ -86,7 +89,7 @@ class StatusLed(EnetEntity, LightEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         fields: dict[str, Any] = {"on": True}
-        if ATTR_BRIGHTNESS in kwargs:
+        if ATTR_BRIGHTNESS in kwargs and self._attr_color_mode == ColorMode.BRIGHTNESS:
             fields["brightness"] = max(1, int(kwargs[ATTR_BRIGHTNESS]))
         await self._set(**fields)
 

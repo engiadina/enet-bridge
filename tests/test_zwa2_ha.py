@@ -52,9 +52,24 @@ async def test_status_led(hass: HomeAssistant, port: str, sim: BridgeSim) -> Non
 
 
 @pytest.mark.usefixtures("fake_serial", "unload_after")
-async def test_no_status_led_on_other_bridges(hass: HomeAssistant, port: str, sim: BridgeSim, flash) -> None:
+async def test_no_status_led_without_led(hass: HomeAssistant, port: str, sim: BridgeSim, flash) -> None:
+    """Bridges that report no LED (older firmware, ESP32 without LED) get no entity."""
     await setup_entry(hass, port, sim)
     assert hass.states.get(LED) is None
+
+
+@pytest.mark.usefixtures("fake_serial", "unload_after")
+async def test_radio_led_of_a_cc1101_bridge(hass: HomeAssistant, port: str, sim: BridgeSim, flash) -> None:
+    """CUL32 / XIAO with LED: on/off only, a brightness from Home Assistant is not sent."""
+    sim.radio_led = True
+    await setup_entry(hass, port, sim)
+    await wait_for(hass, lambda: hass.states.get(LED) is not None, "radio LED entity")
+    assert hass.states.get(LED).attributes["supported_color_modes"] == ["onoff"]
+    await hass.services.async_call("light", "turn_off", {ATTR_ENTITY_ID: LED}, blocking=True)
+    assert sim.led["on"] is False and hass.states.get(LED).state == "off"
+    await hass.services.async_call("light", "turn_on", {ATTR_ENTITY_ID: LED}, blocking=True)
+    assert sim.sent("led")[-1] == {"cmd": "led", "id": sim.sent("led")[-1]["id"], "on": True}
+    assert hass.states.get(LED).state == "on"
 
 
 @pytest.mark.usefixtures("fake_serial", "unload_after")
