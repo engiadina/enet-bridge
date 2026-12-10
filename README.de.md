@@ -146,7 +146,7 @@ Drei Wege, alle per USB am Home-Assistant-Rechner und mit derselben Bridge-Firmw
 <img src="docs/bilder/zwa2.jpg" width="200" align="right" alt="Home Assistant Connect ZWA-2 mit eNet-Bridge-Firmware,
 LED grün = bereit">
 
-Am XIAO blinkt eine externe LED an Pin D0 bei Funkverkehr – die eigene LED des XIAO wird nicht genutzt. Der CUL32 zeigt den Funkverkehr mit seiner blauen LED.
+Am XIAO blinkt eine externe LED an Pin D0 bei Funkverkehr – die eigene LED des XIAO wird nicht genutzt. Der CUL32 zeigt den Funkverkehr mit seiner blauen LED. Beide lassen sich in Home Assistant ausschalten (*Status-LED* der Bridge).
 
 Teileliste, Verdrahtung, Antenne und Messwerte: **[docs/HARDWARE.md](docs/HARDWARE.md)** (Englisch).
 
