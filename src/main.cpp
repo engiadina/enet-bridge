@@ -17,25 +17,44 @@
 //   spi            line test without SPI: CSn by hand, MISO with pull-up/-down (CS low = 1/1: chip not
 //                  ready, crystal not running; CS high = 1/0: high impedance, correct)
 
+// Home Assistant Connect ZWA-2 (ENET_BOARD_ZWA2): the EFR32ZG23 with our radio modem firmware takes the place of
+// the CC1101 (zg23_modem.h); the USB bridge keeps the command mode of the original (zwa2_bridge.h). Register
+// access, line tests and the frequency correction are CC1101-only.
+
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <Preferences.h>
-#include <SPI.h>
 
-#include "cc1101.h"
 #include "config.h"
 #include "knxrf.h"
 #include "server.h"
+#if defined(ENET_BOARD_ZWA2)
+#include "zg23_modem.h"
+#include "zwa2_bridge.h"
+#else
+#include <SPI.h>
+
+#include "cc1101.h"
+#endif
 
 #include "esp_mac.h"
 #if defined(CONFIG_IDF_TARGET_ESP32C6)
 #include "esp_efuse.h"
 #endif
 
-static const char* kFwVersion = "0.8.33";
+static const char* kFwVersion = "0.8.37";
 static const int kProtoVersion = 1;
+#if defined(ENET_BOARD_ZWA2)
+static const char* kNoRadio = "Funkmodem (ZG23) nicht erkannt";
+#else
+static const char* kNoRadio = "CC1101 nicht erkannt";
+#endif
 
+#if defined(ENET_BOARD_ZWA2)
+static Zg23Modem radio;
+#else
 static CC1101 radio(PIN_CS, PIN_GDO0, PIN_GDO2);
+#endif
 static bool radioOk = false;
 static uint8_t radioVersion = 0;               // chip version at startup (monitoring compares against it)
 static int8_t freqOffset = CC1101_FREQ_OFFSET;  // FSCTRL0; per board in NVS ("foff"), command "radio"
@@ -171,6 +190,14 @@ static void ledCheck(uint32_t now) {
 // ---------------------------------------------------------------------------
 // false = not sent (channel busy, error)
 static bool sendTelegram(const uint8_t* data, size_t len) {
+#if defined(ENET_BOARD_ZWA2)
+  static const char* kResult[] = {"ok", "busy", "error", "timeout", "too_long"};
+  if (!radioOk) return false;
+  ledFlash();
+  // the modem adds preamble, sync and block CRCs (frame format A)
+  Zg23Modem::TxResult r = radio.transmit(data, len);
+  const bool sent = r == Zg23Modem::TX_OK;
+#else
   static const char* kResult[] = {"ok", "busy", "underflow", "timeout", "too_long"};
   static uint8_t chips[255];
   if (!radioOk) return false;
@@ -178,9 +205,11 @@ static bool sendTelegram(const uint8_t* data, size_t len) {
   if (!n) return false;
   ledFlash();
   CC1101::TxResult r = radio.transmit(chips, n);
-  if (r == CC1101::TX_OK) ++statTx;
+  const bool sent = r == CC1101::TX_OK;
+#endif
+  if (sent) ++statTx;
   if (radio.lbtOverrun()) ++statTxBusy;  // sent after the wait time despite a busy channel
-  if (!monitor) return r == CC1101::TX_OK;
+  if (!monitor) return sent;
   char hx[2 * 64 + 1];
   hexStr(data, len < 64 ? len : 64, hx);
   JsonDocument d;
@@ -190,7 +219,7 @@ static bool sendTelegram(const uint8_t* data, size_t len) {
   d["result"] = kResult[r];
   d["ms"] = millis();
   emit(d);
-  return r == CC1101::TX_OK;
+  return sent;
 }
 
 // ---------------------------------------------------------------------------
@@ -403,6 +432,46 @@ static void rxError(const char* kind, float rssi, const uint8_t* d, size_t n) {
   emit(doc);
 }
 
+// A valid telegram (without CRCs): to the server functions and, in monitor mode, to the host.
+// foffKhz: frequency deviation of the sender, NAN if the radio does not report it.
+static void acceptFrame(const uint8_t* data, size_t len, float rssi, float foffKhz) {
+  ++statOk;
+  ledFlash();
+  lastRssi = rssi;
+  serverOnFrame(data, len);  // first: answer server keys without delay
+  if (!monitor) return;
+  char hx[2 * knxrf::kMaxFrame + 1];
+  hexStr(data, len, hx);
+  JsonDocument d;
+  d["ev"] = "telegram";
+  d["dir"] = "rx";
+  d["data"] = hx;
+  d["rssi"] = rssi;
+  if (!isnan(foffKhz)) d["foff_khz"] = foffKhz;
+  d["ms"] = millis();
+  emit(d);
+}
+
+#if defined(ENET_BOARD_ZWA2)
+// Telegrams and receive errors from the modem (already checked, without CRCs).
+static void receiveModem() {
+  Zg23Modem::RxFrame rx;
+  while (radio.receive(rx)) acceptFrame(rx.data, rx.len, rx.rssi, NAN);
+  uint8_t kind;
+  int8_t rssi;
+  while (radio.receiveError(kind, rssi)) {
+    if (kind == MP_RXERR_FRAME) {
+      ++statCrc;
+      rxError("crc", rssi, nullptr, 0);
+    } else if (kind == MP_RXERR_OVERFLOW) {
+      ++statOverflow;
+    } else {
+      ++statBad;
+      rxError("invalid", rssi, nullptr, 0);
+    }
+  }
+}
+#else
 // Reads a telegram after a detected sync.
 static void receiveFrame() {
   static uint8_t chips[2 * knxrf::kMaxFrame];
@@ -455,32 +524,48 @@ static void receiveFrame() {
   }
   if (fixed > 0) ++statFixed;
 
-  ++statOk;
-  ledFlash();
-  lastRssi = rssi;
   if (estN >= 1000) {  // moving: halve old values
     estSum /= 2;
     estN /= 2;
   }
   estSum += est;
   ++estN;
-  serverOnFrame(f.data, f.len);  // first: answer server keys without delay
-  if (!monitor) return;
-  char hx[2 * knxrf::kMaxFrame + 1];
-  hexStr(f.data, f.len, hx);
-  JsonDocument d;
-  d["ev"] = "telegram";
-  d["dir"] = "rx";
-  d["data"] = hx;
-  d["rssi"] = rssi;
-  d["foff_khz"] = foff;
-  d["ms"] = millis();
-  emit(d);
+  acceptFrame(f.data, f.len, rssi, foff);
 }
+#endif
 
 // ---------------------------------------------------------------------------
 // Diagnostics (text command d or {"cmd":"diag"})
 // ---------------------------------------------------------------------------
+#if defined(ENET_BOARD_ZWA2)
+static void diagnose() {
+  // RSSI over 6 s from the sample stream of the modem (one sample every 5 ms while receiving)
+  radio.resetRssiStats();
+  const uint32_t t0 = millis();
+  while (millis() - t0 < 6000) {
+    radio.poll();
+    receiveModem();
+    delay(2);
+  }
+  JsonDocument d;
+  d["ev"] = "diag";
+  d["modem_fw"] = radio.fwVersion();
+  d["modem_proto"] = radio.protoVersion();
+  d["modem_rx_ok"] = radio.modemRxOk();
+  d["modem_rx_error"] = radio.modemRxError();
+  d["uart_crc_error"] = radio.badCrc();
+  d["power_dbm"] = radio.powerDeciDbm() / 10.0f;
+  d["samples"] = radio.samples();
+  if (radio.samples()) {
+    d["rssi_min"] = radio.rssiMin();
+    d["rssi_max"] = radio.rssiMax();
+    d["cs_anteil"] = (float)radio.busySamples() / radio.samples();
+  }
+  d["grundrauschen"] = radio.noise().floorDb();
+  d["schwelle"] = radio.noise().threshold();
+  emit(d);
+}
+#else
 static void diagnose() {
   radio.writeReg(CC1101::IOCFG0, 0x2F);  // constant 0
   radio.writeReg(CC1101::IOCFG2, 0x2F);
@@ -522,6 +607,7 @@ static void diagnose() {
   d["schwelle"] = radio.noise().threshold();
   emit(d);
 }
+#endif
 
 static void printStats(uint32_t id) {
   JsonDocument d;
@@ -573,7 +659,22 @@ static void readBoardData() {
 #endif
 }
 
+#if defined(ENET_BOARD_ZWA2)
+static bool ledUserOn = true;  // status LED of the ZWA-2 (ledStatus), from Home Assistant
+static uint8_t ledBrightness = 255;
+#endif
 static void fillRadio(JsonObject r) {
+#if defined(ENET_BOARD_ZWA2)
+  // No frequency correction on the ZWA-2 (TCXO/crystal of the ZG23): "calibrated" keeps the host from searching one
+  r["ok"] = radioOk;
+  r["modem"] = radio.fwVersion();
+  r["modem_proto"] = radio.protoVersion();
+  r["power_dbm"] = radio.powerDeciDbm() / 10.0f;
+  r["calibrated"] = true;
+  JsonObject led = r["led"].to<JsonObject>();
+  led["on"] = ledUserOn;
+  led["brightness"] = ledBrightness;
+#else
   r["ok"] = radioOk;
   r["version"] = radioOk ? radio.version() : radioVersion;
   r["freq_offset"] = freqOffset;
@@ -581,6 +682,7 @@ static void fillRadio(JsonObject r) {
   if (factoryFoffValid) r["freq_factory"] = factoryFoff;  // CUL32: start value from production
   if (estN) r["freqest"] = (float)estSum / estN;  // mean deviation (steps), FSCTRL0 += freqest
   r["freqest_n"] = estN;
+#endif
 }
 
 static void emitRadio() {
@@ -590,6 +692,52 @@ static void emitRadio() {
   emit(d);
 }
 
+#if defined(ENET_BOARD_ZWA2)
+// Status LED on the ZG23 (4 x WS2812, modem 0.2.0+): green = ready, red = no configuration from Home Assistant yet,
+// red blinking = Home Assistant not connected;
+// the modem flashes it for every telegram and blinks red on its own if this firmware stops talking to it.
+// On/off and brightness come from Home Assistant (command led), stored in NVS. Sent every 2 s: a restarted modem
+// gets it again without extra state.
+static void ledStatus(uint32_t now, bool force = false) {
+  static uint32_t last = 0;
+  static bool blinkOn = false;
+  // Home Assistant connected = port open with DTR (TinyUSB reports it; the integration sets DTR for the ZWA-2).
+  // Without it: red blinking, the bridge still switches and answers keys on its own.
+  const bool host = (bool)Serial;
+  const uint32_t period = host ? 2000 : 500;
+  if (!radioOk || (!force && now - last < period)) return;
+  last = now;
+  const uint8_t b = ledUserOn ? ledBrightness : 0;
+  if (!host) {
+    blinkOn = !blinkOn;
+    const uint8_t red[3] = {blinkOn ? b : (uint8_t)0, 0, 0};
+    radio.setLed(red, red, 0);
+    return;
+  }
+  const uint8_t base[3] = {cfgValid ? (uint8_t)0 : b, cfgValid ? b : (uint8_t)0, 0};
+  const uint8_t flash[3] = {(uint8_t)(b / 2), (uint8_t)(b / 2), b};
+  radio.setLed(base, flash, b ? 15 : 0);  // 150 ms
+}
+
+// Check the modem continuously (status request every second): no answer for 3 s -> radio.ok = false, then
+// HELLO every 5 s. A restarted modem (e.g. after a firmware update) answers again on its own.
+static void checkRadio(uint32_t now) {
+  static uint32_t last = 0;
+  if (radioOk) {
+    if (radio.alive(now)) return;
+    radioOk = false;
+    emitRadio();
+    replyErr(0, "no_radio", "Funkmodem (ZG23) antwortet nicht mehr - Firmware des Funkchips pruefen");
+    last = now;
+  } else if (now - last >= 5000) {
+    last = now;
+    if (radio.begin(Serial1)) {
+      radioOk = true;
+      emitRadio();
+    }
+  }
+}
+#else
 // Check the CC1101 continuously: if it drops out (loose contact, ground lost), report radio.ok = false and
 // reinitialize every 5 s. The version is read even in the middle of reception (status register).
 static void checkRadio(uint32_t now) {
@@ -614,6 +762,7 @@ static void checkRadio(uint32_t now) {
     emitRadio();
   }
 }
+#endif
 
 static void fillStatus(JsonDocument& d) {
   char crc[5];
@@ -622,6 +771,9 @@ static void fillStatus(JsonDocument& d) {
   d["fw"] = kFwVersion;
   d["proto"] = kProtoVersion;
   if (cul32) d["board"] = "cul32";
+#if defined(ENET_BOARD_ZWA2)
+  d["board"] = "zwa2";
+#endif
   d["chip"] = CONFIG_IDF_TARGET;  // "esp32", "esp32c6": which firmware package the host flashes
   d["id"] = bridgeId();
   JsonObject r = d["radio"].to<JsonObject>();
@@ -659,7 +811,7 @@ static bool channelArg(JsonDocument& in, uint32_t id, uint16_t& ia, int& ci) {
 
 static bool radioReady(uint32_t id) {
   if (!radioOk) {
-    replyErr(id, "no_radio", "CC1101 nicht erkannt");
+    replyErr(id, "no_radio", kNoRadio);
     return false;
   }
   if (!cfgValid) {
@@ -738,13 +890,17 @@ static void handleJson(const char* line) {
   } else if (!strcmp(cmd, "radio")) {
     // {"freq_offset"?, "save"?} – set frequency correction (effective immediately) and/or save it in NVS
     if (!in["freq_offset"].isNull()) {
+#if defined(ENET_BOARD_ZWA2)
+      return replyErr(id, "not_supported", "freq_offset: nur CC1101");
+#else
       int f = in["freq_offset"] | 1000;
       if (f < -128 || f > 127) return replyErr(id, "bad_args", "freq_offset -128..127");
-      if (!radioOk) return replyErr(id, "no_radio", "CC1101 nicht erkannt");
+      if (!radioOk) return replyErr(id, "no_radio", kNoRadio);
       freqOffset = (int8_t)f;
       radio.setFreqOffset(freqOffset);
       estSum = 0;
       estN = 0;
+#endif
     }
     if (in["save"] | false) prefs.putChar("foff", freqOffset);
     JsonDocument d;
@@ -752,6 +908,24 @@ static void handleJson(const char* line) {
     d["ok"] = true;
     fillRadio(d["radio"].to<JsonObject>());
     emit(d);
+#if defined(ENET_BOARD_ZWA2)
+  } else if (!strcmp(cmd, "led")) {
+    // {"on"?, "brightness"? 1..255} – status LED of the ZWA-2, stored
+    if (in["on"].is<bool>()) ledUserOn = in["on"].as<bool>();
+    if (!in["brightness"].isNull()) {
+      const int v = in["brightness"] | -1;
+      if (v < 1 || v > 255) return replyErr(id, "bad_args", "brightness 1..255");
+      ledBrightness = (uint8_t)v;
+    }
+    prefs.putBool("ledon", ledUserOn);
+    prefs.putUChar("ledb", ledBrightness);
+    ledStatus(millis(), true);
+    JsonDocument d;
+    d["re"] = id;
+    d["ok"] = true;
+    fillRadio(d["radio"].to<JsonObject>());
+    emit(d);
+#endif
   } else if (!strcmp(cmd, "monitor")) {
     monitor = in["on"] | false;
     replyOk(id);
@@ -886,7 +1060,7 @@ static void handleJson(const char* line) {
     uint8_t frame[64];
     size_t n = parseHex(in["frame"] | "", frame, sizeof(frame));
     if (!n || n < 16) return replyErr(id, "bad_args", "frame (hex, ohne CRC)");
-    if (!radioOk) return replyErr(id, "no_radio", "CC1101 nicht erkannt");
+    if (!radioOk) return replyErr(id, "no_radio", kNoRadio);
     frame[15] = (uint8_t)((frame[15] & 0xF1) | nextLfn() << 1);
     sendTelegram(frame, n);
     replyOk(id);
@@ -917,12 +1091,15 @@ static void handleText(char* line) {
     d["ev"] = "verbose";
     d["on"] = verbose;
     emit(d);
+#if !defined(ENET_BOARD_ZWA2)
   } else if (!strcmp(cmd, "r")) {
     radio.dumpRegisters(Serial);
+#endif
   } else if (!strcmp(cmd, "s")) {
     printStats(0);
   } else if (!strcmp(cmd, "d")) {
     diagnose();
+#if !defined(ENET_BOARD_ZWA2)
   } else if (!strcmp(cmd, "w")) {  // write register (hex), e.g. "w 04 89"
     if (!a1 || !a2) return replyErr(0, "bad_args", "w <Reg> <Wert>");
     uint8_t reg = (uint8_t)strtoul(a1, nullptr, 16), v = (uint8_t)strtoul(a2, nullptr, 16);
@@ -961,6 +1138,7 @@ static void handleText(char* line) {
     d["version"] = radio.version();
     emit(d);
     if (radioOk) radio.startRx();
+#endif
   } else if (!strcmp(cmd, "send")) {
     uint8_t frame[64];
     size_t n = parseHex(a1, frame, sizeof(frame));
@@ -1000,8 +1178,10 @@ void setup() {
   // Several commands at once (e.g. "all lights on") must fit even while transmitting/receiving (blocked up to
   // ~50 ms); the default of 256 bytes overflowed
   Serial.setRxBufferSize(4096);
-#if ARDUINO_USB_CDC_ON_BOOT  // native USB (e.g. XIAO ESP32-C6): buffer events, do not block without a host
-  Serial.setTxBufferSize(4096);
+#if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE  // native USB (e.g. XIAO ESP32-C6): buffer events, do not block
+  Serial.setTxBufferSize(4096);                    // without a host
+  Serial.setTxTimeoutMs(0);
+#elif ARDUINO_USB_CDC_ON_BOOT  // TinyUSB CDC (ZWA-2): fixed TX buffer, do not block without a host
   Serial.setTxTimeoutMs(0);
 #endif
   Serial.begin(SERIAL_BAUD);
@@ -1016,23 +1196,54 @@ void setup() {
   ledSet(false);
   bridgeIo.server = &server;
   prefs.begin("enet", false);
+#if defined(ENET_BOARD_ZWA2)
+  zwa2::begin(kFwVersion, false);  // command mode of the USB bridge; starts the UART to the radio chip
+  radioOk = radio.begin(Serial1);
+  ledUserOn = prefs.getBool("ledon", true);
+  ledBrightness = prefs.getUChar("ledb", 255);
+#else
   freqOffset = prefs.getChar("foff", factoryFoffValid ? factoryFoff : CC1101_FREQ_OFFSET);
   radioOk = radio.begin(freqOffset);
   radioVersion = radioOk ? radio.version() : 0;
+#endif
   loadServerConfig();
   JsonDocument d;
   d["ev"] = "start";
   fillStatus(d);
   d["reset_reason"] = (int)esp_reset_reason();
   emit(d);
+#if defined(ENET_BOARD_ZWA2)
+  if (!radioOk) replyErr(0, "no_radio", "Funkmodem (ZG23) antwortet nicht - Firmware des Funkchips pruefen");
+#else
   if (!radioOk) replyErr(0, "no_radio", "CC1101 nicht gefunden - Verkabelung/3,3 V pruefen");
   radio.startRx();
+#endif
 }
 
 void loop() {
   const uint32_t now = millis();
+#if defined(ENET_BOARD_ZWA2)
+  // Command mode and pass-through (radio chip bootloader) own the USB port, pass-through also the radio UART
+  static bool wasPassThrough = false;
+  if (zwa2::poll()) {
+    wasPassThrough = wasPassThrough || zwa2::passThrough();
+    return;
+  }
+  if (wasPassThrough) {  // the radio chip was reset ("RZ"), maybe with new firmware: connect again
+    wasPassThrough = false;
+    radio.reset();
+    radioOk = false;
+  }
+#endif
   ledCheck(now);
   checkRadio(now);
+#if defined(ENET_BOARD_ZWA2)
+  if (radioOk) {
+    radio.poll();
+    receiveModem();
+    ledStatus(now);
+  }
+#else
   if (radioOk) {
     if (radio.syncDetected()) {
       receiveFrame();
@@ -1048,6 +1259,7 @@ void loop() {
       }
     }
   }
+#endif
   if (radioOk && cfgValid) server.tick(now);
   handleSerial();
 }

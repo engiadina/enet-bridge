@@ -18,6 +18,7 @@ from typing import Any
 
 import serial
 
+from . import zwa2
 from .texts import tr
 
 _LOGGER = logging.getLogger(__name__)
@@ -62,7 +63,7 @@ class Bridge:
         # serial_for_url: device path or a network URL (socket://host:port for ser2net raw, rfc2217://host:port)
         s = serial.serial_for_url(self.port, do_not_open=True)
         s.baudrate, s.timeout = 115200, 0.2
-        s.dtr = s.rts = False  # otherwise reset (on Linux the ESP restarts on open anyway)
+        _line_state(s, self.port)
         s.open()
         self._ser = s
 
@@ -264,14 +265,23 @@ FOREIGN_RADIOS = ("nabu_casa", "skyconnect", "zbt-", "zigbee", "conbee", "raspbe
                      "zooz", "aeotec")
 
 
-def network_port(port: str) -> bool:
-    """Bridge reached over the network (e.g. ser2net: socket://host:port) instead of a local device."""
-    return "://" in port
+def network_port(port: str | None) -> bool:
+    """Bridge reached over the network (e.g. ser2net: socket://host:port) instead of a local device. No port (the
+    bridge is released, e.g. while flashing a ZWA-2) is not a network port."""
+    return bool(port) and "://" in port
 
 
 def foreign_radio(port: str) -> bool:
     name = port.rsplit("/", 1)[-1].lower()
     return any(k in name for k in FOREIGN_RADIOS)
+
+
+def _line_state(s, port: str) -> None:
+    """DTR/RTS before opening. ESP32 boards with an auto-reset circuit: both off, otherwise the ESP resets (on Linux
+    it restarts on open anyway). ZWA-2 with our firmware (TinyUSB CDC of the ESP32-S3): DTR on – TinyUSB sends nothing
+    while DTR is off (host "not connected"); DTR on with RTS off is no reset or bootloader sequence there."""
+    s.dtr = zwa2.is_ours(port)
+    s.rts = False
 
 
 def port_opens(port: str) -> bool:
@@ -280,7 +290,7 @@ def port_opens(port: str) -> bool:
     try:
         s = serial.serial_for_url(port, do_not_open=True)
         s.baudrate, s.timeout = 115200, 0.2
-        s.dtr = s.rts = False
+        _line_state(s, port)
         s.open()
         s.close()
     except (OSError, serial.SerialException, ValueError):

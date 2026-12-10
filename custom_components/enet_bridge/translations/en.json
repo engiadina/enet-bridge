@@ -7,7 +7,8 @@
         "menu_options": {
           "export": "Take over from an eNet Server export (.iex)",
           "neu": "New installation without eNet Server",
-          "datei": "Existing installation file (anlage.json)"
+          "datei": "Existing installation file (anlage.json)",
+          "zwa2": "Convert a Home Assistant Connect ZWA-2 (Z-Wave) into an eNet bridge"
         }
       },
       "export": {
@@ -55,6 +56,18 @@
         "data_description": {
           "port": "USB device of the bridge, or socket://host:port for a bridge on another computer (ser2net, trusted network only)."
         }
+      },
+      "zwa2": {
+        "title": "Convert Home Assistant Connect ZWA-2",
+        "description": "Writes the eNet bridge firmware to both chips of the stick (radio chip and USB bridge). **Z-Wave on this stick is lost** – remove it from Z-Wave JS first and stop the Z-Wave JS app if it uses the stick. Takes about a minute; do not unplug the stick. Undo: install the original firmware with the web flasher of the Open Home Foundation (toolbox.openhomefoundation.org).",
+        "data": {
+          "port": "Stick",
+          "bestaetigt": "Z-Wave on this stick is lost – convert anyway"
+        },
+        "data_description": {
+          "port": "The stick as it appears under /dev/serial/by-id (\"Nabu_Casa_ZWA-2_…\"). After converting it appears as \"eNet_Bridge_…\".",
+          "bestaetigt": "Required: the Z-Wave network data on the stick is overwritten. Remove the stick from Z-Wave JS first."
+        }
       }
     },
     "error": {
@@ -64,13 +77,23 @@
       "export_invalid": "Not a valid eNet Server export",
       "export_encrypted": "Encrypted installations are not supported – switch off encryption in the eNet Server first",
       "port_fremd": "This is the radio of another integration (Thread/Zigbee/Z-Wave) – please choose the bridge port",
-      "cannot_connect": "The port cannot be opened – is it used by another program (e.g. an app or add-on), or is ser2net not reachable?"
+      "cannot_connect": "The port cannot be opened – is it used by another program (e.g. an app or add-on), or is ser2net not reachable?",
+      "zwa2_confirm": "Please confirm that Z-Wave on this stick is lost"
     },
     "abort": {
       "already_configured": "This installation is already set up",
       "port_in_use": "This bridge port is already used by another eNet installation",
-      "reconfigure_successful": "Bridge port changed"
-    }
+      "reconfigure_successful": "Bridge port changed",
+      "zwa2_none": "No Home Assistant Connect ZWA-2 with the Z-Wave firmware found",
+      "zwa2_no_firmware": "This version of the integration contains no firmware for the ZWA-2",
+      "zwa2_failed": "Converting the stick failed: {fehler}. Plug the stick in again and retry; the original firmware can always be restored with the web flasher of the Open Home Foundation.",
+      "zwa2_converted": "The stick now runs the eNet bridge firmware on {port}. To use it, choose it as bridge port under Reconfigure.",
+      "not_supported": "This USB device is not supported"
+    },
+    "progress": {
+      "zwa2_flash": "Converting the stick – radio chip, then USB bridge. Do not unplug it (about a minute)."
+    },
+    "flow_title": "{name}"
   },
   "entity": {
     "switch": {
@@ -275,6 +298,11 @@
       },
       "daemmerung_aus_aktion": {
         "name": "Twilight off: scene"
+      }
+    },
+    "light": {
+      "status_led": {
+        "name": "Status LED"
       }
     }
   },

@@ -22,9 +22,9 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from . import esp_config, firmware, layouts, versions
+from . import esp_config, firmware, layouts, versions, zwa2
 from .bridge import Bridge, BridgeError, foreign_radio, network_port
-from .const import KIND_DIMMER, KIND_BLIND, KIND_SWITCH, KIND_KEY, KIND_ROCKER, DOMAIN, SENSOR_TYPES
+from .const import CONF_BRIDGE_ID, CONF_PORT, KIND_DIMMER, KIND_BLIND, KIND_SWITCH, KIND_KEY, KIND_ROCKER, DOMAIN, SENSOR_TYPES
 from .installation import InstallationStore
 from .params import NOT_FOR_TYPE, Param, ParamStore, dpt9_decode
 from .ha_scenes import HaScenes
@@ -193,6 +193,7 @@ class Hub:
     no_bridge: bool = False  # nothing on the port answers hello (blank ESP32, foreign device)
     flashing: bool = False
     fw_bundle: str | None = None  # version of the bundled firmware (firmware.mitgeliefert)
+    modem_bundle: str | None = None  # version of the bundled ZWA-2 radio modem firmware
     _auto_update: set = field(default_factory=set)  # (bridge ID, old, new version): only once per start
     bridge_device_id: str | None = None
     device_ids: dict[str, str] = field(default_factory=dict)
@@ -416,14 +417,18 @@ class Hub:
         if not getattr(self, "bridge_device_id", None):
             return
         v = self.radio.get("version")
+        hw = f"CC1101 0x{v:02X}" if isinstance(v, int) and v else None
         if info.get("board") == "cul32":  # recognised by the firmware from busware's factory data
             manufacturer, model = "busware", "CUL32 (ESP32-C6 + CC1101)"
+        elif info.get("board") == firmware.ZWA2:  # Nabu Casa hardware with our firmware on both chips
+            manufacturer, model = "Nabu Casa", "Home Assistant Connect ZWA-2 (ESP32-S3 + EFR32ZG23)"
+            hw = f"ZG23 modem {self.radio['modem']}" if self.radio.get("modem") else None
         else:
             chip = "ESP32-C6" if info.get("chip") == "esp32c6" else "ESP32"
             manufacturer, model = "wekomm engineering GmbH", f"eNet-Bridge ({chip} + CC1101)"
         dr.async_get(self.hass).async_update_device(
             self.bridge_device_id, manufacturer=manufacturer, model=model, sw_version=info.get("fw"),
-            hw_version=f"CC1101 0x{v:02X}" if isinstance(v, int) and v else None,
+            hw_version=hw,
             serial_number=info.get("id"))
 
     def model(self, enet_device: dict[str, Any]) -> str:
@@ -1036,6 +1041,7 @@ class Hub:
     # --- Lifecycle ----------------------------------------------------------
     async def async_start(self) -> None:
         self.fw_bundle = await self.hass.async_add_executor_job(firmware.bundled)
+        self.modem_bundle = await self.hass.async_add_executor_job(firmware.bundled_modem)
         self._unsub = self.bridge.add_listener(self._on_message)
         self.bridge.start()
         self.ha_scenes.start()
@@ -1081,10 +1087,12 @@ class Hub:
                 return
             _LOGGER.info("eNet bridge connected: firmware %s, protocol %s, configuration %s",
                          info.get("fw"), info.get("proto"), info.get("config"))
+            self._remember_bridge_id(info.get("id"))
             self._device_versions(info)
             async_dispatcher_send(self.hass, self.signal("bridge"))
             if not self.radio.get("ok"):
-                _LOGGER.warning("Bridge: radio module (CC1101) not reachable – check the wiring")
+                _LOGGER.warning("Bridge: radio module (%s) not reachable – check the wiring or its firmware",
+                                "ZWA-2 radio modem" if self.is_zwa2 else "CC1101")
                 return
             await self._sync_config(info)
             if self.server_on != (self.server_wanted and not self.listen_only):
@@ -1093,13 +1101,13 @@ class Hub:
             if self.listen_only:  # send nothing: states only from the table, calibration from foreign telegrams
                 self.check.check_scenes()  # scenes stay eNet scenes until "listen only" is off: notice
                 await self.bridge.command("state")
-                if not self.radio.get("calibrated"):
+                if self.freq_correction and not self.radio.get("calibrated"):
                     await self._calibrate_passive()
                 return
             calibrated = not self.radio.get("calibrated")
-            if calibrated:
+            if calibrated and self.freq_correction:
                 await self.calibrate()
-            elif self.all_channels and not await self._answers(list({k.ia: k for k in self.all_channels}.values())
+            elif self.freq_correction and self.all_channels and not await self._answers(list({k.ia: k for k in self.all_channels}.values())
                                                              [:CAL_TEST_CHANNELS]):
                 # Otherwise states come from the bridge's table without any actuator having to answer: after a
                 # module swap the old correction would remain and the bridge would be deaf (tracking needs reception).
@@ -1121,7 +1129,8 @@ class Hub:
                         await self.bridge.request("poll", ia=k.ia, ch=k.nr)
                     except BridgeError as err:
                         _LOGGER.debug("poll %s (Versuch %d): %s", k.key, attempt + 1, err)
-            if not calibrated and self.all_channels and not any(self.state_[k.key].known for k in self.all_channels):
+            if (self.freq_correction and not calibrated and self.all_channels
+                    and not any(self.state_[k.key].known for k in self.all_channels)):
                 _LOGGER.warning("No actuator answers – searching the frequency correction again")
                 if await self.calibrate():
                     for k in self.all_channels:
@@ -1177,13 +1186,47 @@ class Hub:
         async_dispatcher_send(self.hass, self.signal("bridge"))
         return None
 
+    @property
+    def is_zwa2(self) -> bool:
+        """Bridge is a Home Assistant Connect ZWA-2 (ESP32-S3 + EFR32ZG23 radio modem)."""
+        return self.bridge.info.get("board") == firmware.ZWA2
+
+    @property
+    def freq_correction(self) -> bool:
+        """The radio has a frequency correction to calibrate (CC1101: FSCTRL0); the ZWA-2 modem has none."""
+        return "freq_offset" in self.radio
+
+    def _modem_outdated(self, info: dict[str, Any]) -> bool:
+        """ZWA-2: bundled radio modem firmware newer than the running one (or the modem does not answer)."""
+        if info.get("board") != firmware.ZWA2 or not self.modem_bundle:
+            return False
+        radio = info.get("radio", {})
+        running = radio.get("modem") if radio.get("ok") else None
+        return firmware.version_tuple(running) < firmware.version_tuple(self.modem_bundle)
+
+    def _remember_bridge_id(self, bridge_id: str | None) -> None:
+        """Keep the MAC of the bridge in the entry: USB discovery recognises the bridge on a new port by it."""
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        if entry is not None and bridge_id and entry.data.get(CONF_BRIDGE_ID) != bridge_id.lower():
+            self.hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_BRIDGE_ID: bridge_id.lower()})
+
+    def _move_port(self, port: str) -> None:
+        """The bridge now answers on another port (ZWA-2 re-enumerated): use it and store it in the entry."""
+        _LOGGER.warning("Bridge port changed: %s → %s", self.bridge.port, port)
+        self.bridge.port = port
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        if entry is not None:
+            self.hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_PORT: port})
+
     def _update_needed(self, info: dict[str, Any]) -> bool:
         """Bridge answers as a bridge and the bundled firmware is newer → automatic. Only once per bridge and
-        starting version: if it still reports the old version after flashing, no loop."""
+        starting version: if it still reports the old version after flashing, no loop. ZWA-2: also the radio
+        modem firmware."""
         new = self.fw_bundle
-        if not new or firmware.version_tuple(info.get("fw")) >= firmware.version_tuple(new):
+        modem = self._modem_outdated(info)
+        if not new or (firmware.version_tuple(info.get("fw")) >= firmware.version_tuple(new) and not modem):
             return False
-        attempt = (info.get("id"), info.get("fw"), new)
+        attempt = (info.get("id"), info.get("fw"), info.get("radio", {}).get("modem"), new, self.modem_bundle)
         if attempt in self._auto_update:
             return False
         self._auto_update.add(attempt)
@@ -1206,10 +1249,24 @@ class Hub:
         async_dispatcher_send(self.hass, self.signal("bridge"))
         try:
             await self.hass.async_add_executor_job(self.bridge.release)
-            # chip from the hello; blank ESP (no bridge) → esptool detects it
-            chip = None if self.no_bridge else self.bridge.info.get("chip", firmware.DEFAULT_CHIP)
-            await self.hass.async_add_executor_job(firmware.flash, self.bridge.port, chip)
-            _LOGGER.warning("Bridge firmware %s installed", self.fw_bundle)
+            # package from the hello; blank ESP (no bridge) → esptool detects the chip – except on a ZWA-2 with our
+            # firmware that does not answer: its port name tells, and only the ZWA-2 way (command mode "BE") works
+            info = self.bridge.info
+            port = self.bridge.port
+            if not self.no_bridge:
+                chip = firmware.package(info)
+            else:
+                chip = firmware.ZWA2 if zwa2.is_ours(port) else None
+            if chip == firmware.ZWA2 and self._modem_outdated(info):
+                await self.hass.async_add_executor_job(firmware.flash_modem, port)
+                _LOGGER.warning("ZWA-2 radio modem firmware %s installed", self.modem_bundle)
+            # ZWA-2: the ESP32-S3 only if its version differs (maybe only the modem was outdated); others as before
+            if (self.no_bridge or chip != firmware.ZWA2
+                    or firmware.version_tuple(info.get("fw")) != firmware.version_tuple(self.fw_bundle)):
+                port = await self.hass.async_add_executor_job(firmware.flash, port, chip)
+                _LOGGER.warning("Bridge firmware %s installed", self.fw_bundle)
+            if port != self.bridge.port:  # re-enumerated under another name: keep the entry on the new port
+                self._move_port(port)
         except Exception as err:  # noqa: BLE001 – esptool raises arbitrary errors
             _LOGGER.error("Flashing the bridge failed: %s", err)
             raise BridgeError("flash", str(err)) from err

@@ -164,6 +164,63 @@ esptool at address 0x0 – with or without erasing first. culfw32 starts again, 
 calibration in the EEPROM are kept. Only the NVS area with counters and the Wi-Fi access is lost, so Wi-Fi has to be
 set up again. Thanks to Dirk Tostmann (busware) for testing this and for the notes on the CUL32.
 
+## Home Assistant Connect ZWA-2
+
+<img src="bilder/zwa2.jpg" width="240" align="right" alt="Home Assistant Connect ZWA-2 with eNet bridge firmware, LED green">
+
+The ZWA-2 is Nabu Casa's Z-Wave stick: an ESP32-S3 as USB bridge and a Silicon Labs EFR32ZG23 radio chip for
+868 MHz. eNet uses the radio layer of Wireless M-Bus mode S, which the radio chip supports. With our firmware on both
+chips the stick is an eNet bridge like the others: the EFR32ZG23 is the radio modem, the ESP32-S3 runs the bridge
+firmware and talks to Home Assistant over USB.
+
+**Converting:** plug the stick in. Home Assistant discovers it and offers it twice – for Z-Wave JS and for *eNet
+bridge*; choose *eNet bridge* (or start the integration's setup and pick *Convert a Home Assistant Connect ZWA-2*).
+Confirm that Z-Wave on the stick is lost (remove it from Z-Wave JS first if it was in use). The integration writes the
+radio modem firmware and then the bridge firmware, about half a minute; do not unplug the stick meanwhile. Afterwards
+it appears as *eNet Bridge* and is offered as bridge port – for an installation that already runs, choose it under
+*Reconfigure*. Updates of both chips come with the integration, like for the other bridges.
+
+<img src="bilder/ha-zwa2.png" width="720" alt="Device page of a converted ZWA-2 in Home Assistant: firmware, radio
+modem, status LED">
+
+**Status LED:** the LED of the stick shows the state of the bridge. It is a light entity of the bridge (*Status LED*,
+under *Configuration*): on/off and brightness.
+
+| LED | Meaning |
+|---|---|
+| green | ready |
+| short light-blue flash | a telegram was received or sent |
+| red | no configuration from Home Assistant yet |
+| red, blinking | Home Assistant is not connected (integration not running, port released) |
+| red, blinking also without Home Assistant restart | the bridge firmware does not talk to the radio chip |
+
+**Reception:** in a side-by-side test with a CC1101 bridge (eight minutes, 250 telegrams) both received every
+telegram, without CRC errors. The ZWA-2 reports levels about 8 dB lower and a noise floor about 8 dB lower than the
+CC1101 – the two chips measure on different scales, the distance between signal and noise is the same. So after
+switching, the *Signal* sensors of your devices show lower values; that is not worse reception.
+
+**Back to Z-Wave:** install the original firmware with the web flasher of the Open Home Foundation
+([toolbox.openhomefoundation.org](https://toolbox.openhomefoundation.org)). Our bridge firmware keeps the command mode
+of Nabu Casa's USB bridge, and the ESP32-S3 has a USB bootloader in ROM, so this works whatever runs on the stick.
+
+**Known limitations**
+
+- Tested in one installation so far – reports are welcome.
+- Converting and updating need the stick at the Home Assistant host (USB), not over the network (ser2net).
+- The stick keeps its internal antenna; place it as described below, a USB extension helps.
+- There is no frequency correction to calibrate on this stick; the *frequency correction* sensor stays empty.
+- Diagnostics of the CC1101 (register dump, line test) do not apply.
+
+**Troubleshooting:** if converting stops with an error, unplug the stick, plug it in again and repeat – the radio
+chip keeps its bootloader and the ESP32-S3 its ROM bootloader, so a failed attempt can always be repeated. If the
+bridge reports that the radio modem does not answer, the integration installs the modem firmware again on the next
+start.
+
+**Firmware and licences:** the radio modem firmware is built from our source (`zwa2/modem/`) with Silicon Labs'
+Simplicity SDK (only Zlib-, MIT- and Apache-licensed parts) and signed with the bootloader keys that Nabu Casa
+publishes for the ZWA-2. Home Assistant Connect ZWA-2 is a product of Nabu Casa; this project is not affiliated with
+Nabu Casa.
+
 ## Placement
 
 - Put the bridge (or at least the antenna) **centrally** and high, not in a metal cabinet or directly next to the

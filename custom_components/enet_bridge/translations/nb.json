@@ -7,7 +7,8 @@
         "menu_options": {
           "export": "Overta fra en eNet Server-eksport (.iex)",
           "neu": "Nytt anlegg uten eNet Server",
-          "datei": "Eksisterende anleggsfil (anlage.json)"
+          "datei": "Eksisterende anleggsfil (anlage.json)",
+          "zwa2": "Gjør om en Home Assistant Connect ZWA-2 (Z-Wave) til eNet-bro"
         }
       },
       "export": {
@@ -55,6 +56,18 @@
         "data_description": {
           "port": "USB-enheten til broen, eller socket://vert:port for en bro på en annen maskin (ser2net, kun i et pålitelig nettverk)."
         }
+      },
+      "zwa2": {
+        "title": "Gjør om Home Assistant Connect ZWA-2",
+        "description": "Skriver fastvaren til eNet-broen til begge brikkene på pinnen (radiobrikke og USB-bro). **Z-Wave på denne pinnen går tapt** – fjern den fra Z-Wave JS først og stopp Z-Wave JS-appen hvis den bruker pinnen. Tar omtrent ett minutt; ikke trekk ut pinnen. Angre: installer original fastvare med nettflasheren til Open Home Foundation (toolbox.openhomefoundation.org).",
+        "data": {
+          "port": "Pinne",
+          "bestaetigt": "Z-Wave på denne pinnen går tapt – gjør om likevel"
+        },
+        "data_description": {
+          "port": "Pinnen slik den vises under /dev/serial/by-id («Nabu_Casa_ZWA-2_…»). Etter ombyggingen heter den «eNet_Bridge_…».",
+          "bestaetigt": "Påkrevd: Z-Wave-nettverksdataene på pinnen overskrives. Fjern pinnen fra Z-Wave JS først."
+        }
       }
     },
     "error": {
@@ -64,13 +77,23 @@
       "export_invalid": "Ikke en gyldig eNet Server-eksport",
       "export_encrypted": "Krypterte anlegg støttes ikke – slå av kryptering i eNet Server først",
       "port_fremd": "Dette er radioen til en annen integrasjon (Thread/Zigbee/Z-Wave) – velg broporten",
-      "cannot_connect": "Porten kan ikke åpnes – brukes den av et annet program (f.eks. en app eller et tillegg), eller er ser2net ikke tilgjengelig?"
+      "cannot_connect": "Porten kan ikke åpnes – brukes den av et annet program (f.eks. en app eller et tillegg), eller er ser2net ikke tilgjengelig?",
+      "zwa2_confirm": "Bekreft at Z-Wave på denne pinnen går tapt"
     },
     "abort": {
       "already_configured": "Dette anlegget er allerede satt opp",
       "port_in_use": "Denne broporten brukes allerede av et annet eNet-anlegg",
-      "reconfigure_successful": "Broporten er endret"
-    }
+      "reconfigure_successful": "Broporten er endret",
+      "zwa2_none": "Fant ingen Home Assistant Connect ZWA-2 med Z-Wave-fastvare",
+      "zwa2_no_firmware": "Denne versjonen av integrasjonen inneholder ingen fastvare for ZWA-2",
+      "zwa2_failed": "Ombyggingen mislyktes: {fehler}. Sett inn pinnen på nytt og prøv igjen; original fastvare kan alltid gjenopprettes med nettflasheren til Open Home Foundation.",
+      "zwa2_converted": "Pinnen kjører nå eNet-broens fastvare på {port}. Velg den som broport under Rekonfigurer for å bruke den.",
+      "not_supported": "Denne USB-enheten støttes ikke"
+    },
+    "progress": {
+      "zwa2_flash": "Pinnen gjøres om – først radiobrikken, så USB-broen. Ikke trekk den ut (omtrent ett minutt)."
+    },
+    "flow_title": "{name}"
   },
   "entity": {
     "switch": {
@@ -275,6 +298,11 @@
       },
       "daemmerung_aus_aktion": {
         "name": "Skumring av: scene"
+      }
+    },
+    "light": {
+      "status_led": {
+        "name": "Status-LED"
       }
     }
   },

@@ -3,6 +3,10 @@
 Three ways: upload an eNet Server export (migration), a new installation (without server, own domain and
 server identity) or an existing anlage.json (tools/iex.py). Afterwards the installation lives in HA's store.
 
+Home Assistant Connect ZWA-2: a stick with the Nabu Casa firmware (Z-Wave) can be converted into an eNet bridge
+(menu item or USB discovery; both chips are flashed, zwa2.py). Afterwards it is found again as "eNet Bridge" and
+offered as port. A discovery the user ignores is remembered per stick (unique ID from the USB serial number).
+
 "+ Add device" (subentry dialog): name/room, search with progress indicator, result as a message.
 No subentry is left behind – the installation manages the devices.
 """
@@ -28,6 +32,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.service_info.usb import UsbServiceInfo
 from homeassistant.helpers.selector import (
     AreaSelector,
     BooleanSelector,
@@ -41,15 +46,16 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 
-from . import pair, iex, sender
+from . import firmware, pair, iex, sender, zwa2
 from .installation import load_file, new_installation
 from .bridge import BridgeError, foreign_radio, list_ports, network_port, port_opens
-from .const import CONF_INSTALLATION, CONF_INSTALLATION_DATA, CONF_PORT, DEFAULT_INSTALLATION, DOMAIN
+from .const import CONF_BRIDGE_ID, CONF_INSTALLATION, CONF_INSTALLATION_DATA, CONF_PORT, DEFAULT_INSTALLATION, DOMAIN
 from . import texts
 from .texts import tr
 
 CONF_EXPORT = "export"
 CONF_SERVER_OFF = "server_aus"
+CONF_CONFIRM = "bestaetigt"
 
 
 class EnetConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -65,13 +71,105 @@ class EnetConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         return EnetOptionsFlow()
 
+    def __init__(self) -> None:
+        self._preset_port: str | None = None  # port from the USB discovery: preselected
+        self._zwa2_port: str | None = None    # ZWA-2 to convert
+        self._job: asyncio.Task | None = None
+        self._error: str | None = None
+        self._new_port: str | None = None
+
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         texts.set_language(self.hass.config.language)  # initial setup runs before async_setup_entry
-        return self.async_show_menu(step_id="user", menu_options=["export", "neu", "datei"])
+        options = ["export", "neu", "datei"]
+        if await self.hass.async_add_executor_job(zwa2.originals):
+            options.append("zwa2")
+        return self.async_show_menu(step_id="user", menu_options=options)
+
+    async def async_step_usb(self, discovery_info: UsbServiceInfo) -> ConfigFlowResult:
+        """USB discovery of a ZWA-2: with the Nabu Casa firmware → offer the conversion, with ours → set up."""
+        from homeassistant.components import usb
+
+        texts.set_language(self.hass.config.language)
+        port = await self.hass.async_add_executor_job(usb.get_serial_by_id, discovery_info.device)
+        await self.async_set_unique_id(f"zwa2_{discovery_info.serial_number}")
+        self._abort_if_unique_id_configured()
+        if any(e.data.get(CONF_PORT) == port for e in self._async_current_entries(include_ignore=False)):
+            return self.async_abort(reason="already_configured")
+        self.context["title_placeholders"] = {"name": "Home Assistant Connect ZWA-2"}
+        if zwa2.is_original(port):
+            self._zwa2_port = port
+            return await self.async_step_zwa2()
+        if zwa2.is_ours(port):
+            # A known bridge on a new port (e.g. after converting or another USB socket): follow it. The bridge
+            # reports its MAC as "id" in the hello; the USB serial number of the stick is the same MAC.
+            mac = (zwa2.mac_of(port) or "").lower()
+            for entry in self._async_current_entries(include_ignore=False):
+                if mac and entry.data.get(CONF_BRIDGE_ID) == mac:
+                    return self.async_update_reload_and_abort(entry, data_updates={CONF_PORT: port},
+                                                              reason="already_configured")
+            if not self._async_current_entries(include_ignore=False):
+                self._preset_port = port
+                return await self.async_step_user()
+        return self.async_abort(reason="not_supported")
+
+    async def async_step_zwa2(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Convert a ZWA-2 from Z-Wave to eNet bridge: choose the stick, confirm that Z-Wave is lost."""
+        errors: dict[str, str] = {}
+        sticks = await self.hass.async_add_executor_job(zwa2.originals)
+        if self._zwa2_port and self._zwa2_port not in sticks:
+            sticks.insert(0, self._zwa2_port)
+        if not sticks:
+            return self.async_abort(reason="zwa2_none")
+        if not await self.hass.async_add_executor_job(firmware.zwa2_bundled):
+            return self.async_abort(reason="zwa2_no_firmware")
+        if user_input is not None:
+            if not user_input.get(CONF_CONFIRM):
+                errors[CONF_CONFIRM] = "zwa2_confirm"
+            else:
+                self._zwa2_port = user_input[CONF_PORT]
+                return await self.async_step_zwa2_flash()
+        schema = vol.Schema({
+            vol.Required(CONF_PORT, default=self._zwa2_port or sticks[0]): SelectSelector(
+                SelectSelectorConfig(options=sticks, mode=SelectSelectorMode.DROPDOWN)),
+            vol.Required(CONF_CONFIRM, default=False): BooleanSelector(),
+        })
+        return self.async_show_form(step_id="zwa2", data_schema=schema, errors=errors)
+
+    async def _convert(self) -> None:
+        """Radio chip first (the original USB bridge passes the bootloader through), then the ESP32-S3."""
+        try:
+            await self.hass.async_add_executor_job(firmware.flash_modem, self._zwa2_port)
+            self._new_port = await self.hass.async_add_executor_job(
+                lambda: firmware.flash(self._zwa2_port, firmware.ZWA2, convert=True))
+        except Exception as err:  # noqa: BLE001 – serial, XMODEM and esptool errors are shown in the dialog
+            self._error = str(err)
+
+    async def async_step_zwa2_flash(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if self._job is None:
+            self._job = self.hass.async_create_task(self._convert(), "enet ZWA-2 umrüsten")
+        if not self._job.done():
+            return self.async_show_progress(step_id="zwa2_flash", progress_action="zwa2_flash",
+                                            progress_task=self._job)
+        return self.async_show_progress_done(next_step_id="zwa2_done")
+
+    async def async_step_zwa2_done(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if self._error or not self._new_port:
+            return self.async_abort(reason="zwa2_failed",
+                                    description_placeholders={"fehler": self._error or tr("unbekannt")})
+        if entries := self._async_current_entries(include_ignore=False):  # running installation: via Reconfigure
+            for entry in entries:  # already on this stick (converted back and forth): connect again right away
+                if entry.data.get(CONF_PORT) == self._new_port:
+                    self.hass.config_entries.async_schedule_reload(entry.entry_id)
+            return self.async_abort(reason="zwa2_converted", description_placeholders={"port": self._new_port})
+        self._preset_port = self._new_port
+        return await self.async_step_user()
 
     async def _port_schema(self) -> dict:
         ports = await self.hass.async_add_executor_job(list_ports)
-        return {vol.Required(CONF_PORT, default=ports[0] if ports else ""): SelectSelector(
+        if self._preset_port and self._preset_port not in ports:
+            ports.insert(0, self._preset_port)
+        default = self._preset_port or (ports[0] if ports else "")
+        return {vol.Required(CONF_PORT, default=default): SelectSelector(
             SelectSelectorConfig(options=ports, custom_value=True, mode=SelectSelectorMode.DROPDOWN))}
 
     async def _port_ok(self, port: str, errors: dict[str, str], current: str | None = None) -> bool:

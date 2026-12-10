@@ -89,6 +89,10 @@ eingebunden. Trotzdem hatte ich drei Hauptgründe:
 
 ![Wippen-Einstellung eines eNet-Handsenders](docs/bilder/ha-wippe.png)
 
+**Ein Home Assistant Connect ZWA-2 als Bridge** – Firmware beider Chips, Status-LED, Server-Funktionen:
+
+![Geräteseite eines umgerüsteten Home Assistant Connect ZWA-2](docs/bilder/ha-zwa2.png)
+
 ## Unterstützte Geräte
 
 Getestet in zwei Anlagen:
@@ -126,7 +130,7 @@ Gerätedefinitionen (Parameter) für alle 45 eNet-Gerätetypen des Katalogs sind
 <img src="docs/bilder/bridge-hardware.jpg" width="260" align="right" alt="busware CUL32, Seeed XIAO ESP32-C6 und zwei
 CC1101-Funkmodule">
 
-Zwei Wege, beide per USB am Home-Assistant-Rechner und mit derselben Firmware:
+Drei Wege, alle per USB am Home-Assistant-Rechner und mit derselben Bridge-Firmware:
 
 - **Fertig kaufen:** **busware CUL32** (ESP32-C6 + CC1101 mit RP-SMA-Antennenbuchse, ohne Löten; die passende 868-MHz-Antenne mit RP-SMA
   gleich bei busware mitbestellen) – anstecken, die
@@ -134,6 +138,13 @@ Zwei Wege, beide per USB am Home-Assistant-Rechner und mit derselben Firmware:
   [Magnus Nordseth](https://github.com/mnordseth), der ihn gefunden hat.
 - **Selbst bauen:** Seeed **XIAO ESP32-C6** + CC1101-Modul für 868 MHz (7 Drähte) + 868-MHz-Antenne, Teile
   ≈ 20–30 €.
+- **Home Assistant Connect ZWA-2 umrüsten** (der Z-Wave-Stick von Nabu Casa, ohne Löten) – sein 868-MHz-Funkchip
+  spricht mit unserer Firmware eNet. Anstecken, Home Assistant bietet ihn an, die Integration rüstet ihn in etwa einer
+  halben Minute um (Z-Wave darauf geht verloren, der Weg zurück ist beschrieben); seine LED zeigt den Zustand der
+  Bridge. Siehe [docs/HARDWARE.md](docs/HARDWARE.md#home-assistant-connect-zwa-2) (Englisch).
+
+<img src="docs/bilder/zwa2.jpg" width="200" align="right" alt="Home Assistant Connect ZWA-2 mit eNet-Bridge-Firmware,
+LED grün = bereit">
 
 Am XIAO blinkt eine externe LED an Pin D0 bei Funkverkehr – die eigene LED des XIAO wird nicht genutzt. Der CUL32 zeigt den Funkverkehr mit seiner blauen LED.
 

@@ -7,7 +7,8 @@
   "config_flow": true,
   "dependencies": [
     "file_upload",
-    "logbook"
+    "logbook",
+    "usb"
   ],
   "documentation": "https://github.com/engiadina/enet-bridge",
   "integration_type": "hub",
@@ -16,5 +17,24 @@
   "requirements": [
     "esptool==5.6.0"
   ],
-  "version": "0.16.16"
+  "usb": [
+    {
+      "vid": "303A",
+      "pid": "4001",
+      "description": "*enet bridge*",
+      "known_devices": [
+        "Home Assistant Connect ZWA-2 (eNet bridge firmware)"
+      ]
+    },
+    {
+      "vid": "303A",
+      "pid": "4001",
+      "description": "*zwa-2*",
+      "manufacturer": "nabu casa",
+      "known_devices": [
+        "Home Assistant Connect ZWA-2 (Z-Wave, can be converted)"
+      ]
+    }
+  ],
+  "version": "0.17.0"
 }

@@ -25,6 +25,9 @@ class BridgeSim:
         self.answers = True             # False: no reply at all (blank ESP / wrong device)
         self.fw = FW_VERSION
         self.radio_ok = True
+        self.zwa2 = False  # behave like a Home Assistant Connect ZWA-2 (ESP32-S3 + ZG23 radio modem)
+        self.modem = "0.2.0"
+        self.led = {"on": True, "brightness": 255}
         self.calibrated = True
         self.freq_offset = 0
         self.freqest, self.freqest_n = 0.0, 0  # mean frequency deviation of received telegrams (FSCTRL0 steps)
@@ -63,7 +66,19 @@ class BridgeSim:
                       "calibrated": self.calibrated, "freqest": self.freqest, "freqest_n": self.freqest_n},
             "server": {"on": self.server_on}, "config": dict(self.config), "queue": {"len": 0, "max": 32},
             "clock": True, "uptime_s": 1,
-        }
+        } | (self._zwa2_info() if self.zwa2 else {})
+
+    def _zwa2_info(self) -> dict[str, Any]:
+        return {"chip": "esp32s3", "board": "zwa2", "id": "90706911aaa0",
+                "radio": {"ok": self.radio_ok, "modem": self.modem, "modem_proto": 1, "power_dbm": 10.0,
+                          "calibrated": True, "led": dict(self.led)}}
+
+    def _cmd_led(self, cid: int, cmd: dict[str, Any]) -> list[dict[str, Any]]:
+        if "on" in cmd:
+            self.led["on"] = bool(cmd["on"])
+        if "brightness" in cmd:
+            self.led["brightness"] = int(cmd["brightness"])
+        return [self._ok(cid, radio=self.info()["radio"])]
 
     def handle(self, cmd: dict[str, Any]) -> list[dict[str, Any]]:
         """Messages the bridge sends in response to one command."""

@@ -87,6 +87,10 @@ I have an eNet Server myself. It works very well and is nicely integrated into H
 
 ![Rocker configuration of an eNet hand-held transmitter](docs/bilder/ha-wippe.png)
 
+**A Home Assistant Connect ZWA-2 as bridge** – firmware of both chips, status LED, server functions:
+
+![Device page of a converted Home Assistant Connect ZWA-2](docs/bilder/ha-zwa2.png)
+
 *(German user interface; English is available as well.)*
 
 ## Supported devices
@@ -126,7 +130,7 @@ installations (eNet Server 2.0 with AES) are not supported.
 <img src="docs/bilder/bridge-hardware.jpg" width="260" align="right" alt="busware CUL32, Seeed XIAO ESP32-C6 and two
 CC1101 radio modules">
 
-Two ways, both connected by USB to the Home Assistant host and running the same firmware:
+Three ways, all connected by USB to the Home Assistant host and running the same bridge firmware:
 
 - **Ready-made:** **busware CUL32** (ESP32-C6 + CC1101 with RP-SMA antenna socket, no soldering; order the 868 MHz RP-SMA antenna from busware
   with it) – plug it in and the
@@ -134,6 +138,13 @@ Two ways, both connected by USB to the Home Assistant host and running the same 
   [Magnus Nordseth](https://github.com/mnordseth) for finding it.
 - **Build it yourself:** Seeed **XIAO ESP32-C6** + CC1101 868 MHz module (7 wires) + 868 MHz antenna, parts
   ≈ 20–30 €.
+- **Convert a Home Assistant Connect ZWA-2** (Nabu Casa's Z-Wave stick, no soldering) – its 868 MHz radio chip runs
+  eNet with our firmware. Plug it in, Home Assistant offers it, the integration converts it in about half a minute
+  (Z-Wave on it is lost, the way back is described); its LED shows the bridge status. See
+  [docs/HARDWARE.md](docs/HARDWARE.md#home-assistant-connect-zwa-2).
+
+<img src="docs/bilder/zwa2.jpg" width="200" align="right" alt="Home Assistant Connect ZWA-2 with eNet bridge
+firmware, LED green = ready">
 
 On the XIAO an external LED at pin D0 flashes on radio traffic – its own LED is not used. The CUL32 shows radio traffic with its blue LED.
 

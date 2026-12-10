@@ -1,6 +1,7 @@
 """Entity platforms against the simulated bridge: commands, states, errors."""
 from __future__ import annotations
 
+from unittest.mock import patch
 import pytest
 from homeassistant.components.cover import ATTR_POSITION, ATTR_TILT_POSITION
 from homeassistant.components.light import ATTR_BRIGHTNESS
@@ -218,3 +219,16 @@ async def test_update_install_fails(hass: HomeAssistant, setup_integration, sim:
     with pytest.raises(HomeAssistantError, match="esptool"):
         await _call(hass, "update", "install", "update.enet_bridge_bridge_firmware")
     await wait_for(hass, lambda: hub.bridge.connected, "reconnected after the failed attempt")
+
+
+async def test_update_install_silent_zwa2(hass: HomeAssistant, setup_integration, sim: BridgeSim, flash) -> None:
+    """A ZWA-2 with our firmware that does not answer: the ZWA-2 package (command mode), not esptool's chip
+    detection – that leaves the stick in the ROM bootloader."""
+    hub = setup_integration.runtime_data
+    for ours, package in ((True, "zwa2"), (False, None)):  # any other blank ESP: esptool detects the chip
+        await wait_for(hass, lambda: hub.bridge.connected and not hub.flashing, "connected")
+        flash.reset_mock()
+        hub.no_bridge = True
+        with patch("custom_components.enet_bridge.hub.zwa2.is_ours", return_value=ours):
+            await hub.update_firmware()
+        assert flash.call_args.args[1] == package
