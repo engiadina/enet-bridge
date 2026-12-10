@@ -5,4 +5,7 @@
 pytest-homeassistant-custom-component==0.13.375
 pyserial>=3.5
 esptool==5.6.0
+# requirements of HA's usb integration (dependency of enet_bridge, USB discovery of the ZWA-2)
+aiousbwatcher==1.1.2
+serialx==1.11.0
 home-assistant-frontend==20260930.5  # logbook needs the frontend; version as in HA 2026.10.4

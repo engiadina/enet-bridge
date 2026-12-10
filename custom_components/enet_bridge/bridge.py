@@ -264,9 +264,10 @@ FOREIGN_RADIOS = ("nabu_casa", "skyconnect", "zbt-", "zigbee", "conbee", "raspbe
                      "zooz", "aeotec")
 
 
-def network_port(port: str) -> bool:
-    """Bridge reached over the network (e.g. ser2net: socket://host:port) instead of a local device."""
-    return "://" in port
+def network_port(port: str | None) -> bool:
+    """Bridge reached over the network (e.g. ser2net: socket://host:port) instead of a local device. No port (the
+    bridge is released, e.g. while flashing a ZWA-2) is not a network port."""
+    return bool(port) and "://" in port
 
 
 def foreign_radio(port: str) -> bool:
