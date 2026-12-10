@@ -16,6 +16,9 @@ component:
 - id: iostream_usart
   instance:
   - vcom
+- id: spidrv_eusart
+  instance:
+  - ws2812
 config_file:
 - directory: rail
   override:
@@ -127,6 +130,8 @@ configuration:
   value: WMBUS_MODE_S
 - name: SL_IOSTREAM_USART_VCOM_CONVERT_BY_DEFAULT_LF_TO_CRLF
   value: 0
+- name: SL_SPIDRV_EUSART_WS2812_CS_CONTROL
+  value: spidrvCsControlApplication
 - name: SL_IOSTREAM_USART_VCOM_RX_BUFFER_SIZE
   value: 256
 - name: SL_RAIL_UTIL_INIT_TRANSITION_INST0_TX_SUCCESS
@@ -137,6 +142,7 @@ description: Radio modem for the eNet bridge on the Home Assistant Connect ZWA-2
 include:
 - file_list:
   - path: app.h
+  - path: led.h
   - path: modem_proto.h
   path: .
 label: eNet radio modem (ZWA-2)
@@ -149,6 +155,7 @@ requires:
 - name: sl_rail_sdk_channel_selector
 source:
 - path: app.c
+- path: led.c
 - path: app_properties.c
 template_contribution:
 # Linker layout of the Gecko bootloader in main flash (24 KB, application from 0x08006000)

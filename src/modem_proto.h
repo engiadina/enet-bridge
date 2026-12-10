@@ -42,6 +42,7 @@ enum {
   MP_TX = 0x02,
   MP_SET_POWER = 0x03,
   MP_STATUS = 0x04,
+  MP_LED = 0x05, /* status LED (modem 0.2.0+): r g b, flash r g b, flash time in 10 ms; no reply */
   MP_INFO = 0x81,
   MP_TX_DONE = 0x82,
   MP_ACK = 0x83,

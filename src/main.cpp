@@ -42,7 +42,7 @@
 #include "esp_efuse.h"
 #endif
 
-static const char* kFwVersion = "0.8.33";
+static const char* kFwVersion = "0.8.34";
 static const int kProtoVersion = 1;
 #if defined(ENET_BOARD_ZWA2)
 static const char* kNoRadio = "Funkmodem (ZG23) nicht erkannt";
@@ -659,6 +659,10 @@ static void readBoardData() {
 #endif
 }
 
+#if defined(ENET_BOARD_ZWA2)
+static bool ledUserOn = true;  // status LED of the ZWA-2 (ledStatus), from Home Assistant
+static uint8_t ledBrightness = 64;
+#endif
 static void fillRadio(JsonObject r) {
 #if defined(ENET_BOARD_ZWA2)
   // No frequency correction on the ZWA-2 (TCXO/crystal of the ZG23): "calibrated" keeps the host from searching one
@@ -667,6 +671,9 @@ static void fillRadio(JsonObject r) {
   r["modem_proto"] = radio.protoVersion();
   r["power_dbm"] = radio.powerDeciDbm() / 10.0f;
   r["calibrated"] = true;
+  JsonObject led = r["led"].to<JsonObject>();
+  led["on"] = ledUserOn;
+  led["brightness"] = ledBrightness;
 #else
   r["ok"] = radioOk;
   r["version"] = radioOk ? radio.version() : radioVersion;
@@ -686,6 +693,20 @@ static void emitRadio() {
 }
 
 #if defined(ENET_BOARD_ZWA2)
+// Status LED on the ZG23 (4 x WS2812, modem 0.2.0+): green = ready, red = no configuration from Home Assistant yet;
+// the modem flashes it for every telegram and blinks red on its own if this firmware stops talking to it.
+// On/off and brightness come from Home Assistant (command led), stored in NVS. Sent every 2 s: a restarted modem
+// gets it again without extra state.
+static void ledStatus(uint32_t now, bool force = false) {
+  static uint32_t last = 0;
+  if (!radioOk || (!force && now - last < 2000)) return;
+  last = now;
+  const uint8_t b = ledUserOn ? ledBrightness : 0;
+  const uint8_t base[3] = {cfgValid ? (uint8_t)0 : b, cfgValid ? b : (uint8_t)0, 0};
+  const uint8_t flash[3] = {(uint8_t)(b / 2), (uint8_t)(b / 2), b};
+  radio.setLed(base, flash, b ? 5 : 0);
+}
+
 // Check the modem continuously (status request every second): no answer for 3 s -> radio.ok = false, then
 // HELLO every 5 s. A restarted modem (e.g. after a firmware update) answers again on its own.
 static void checkRadio(uint32_t now) {
@@ -875,6 +896,24 @@ static void handleJson(const char* line) {
     d["ok"] = true;
     fillRadio(d["radio"].to<JsonObject>());
     emit(d);
+#if defined(ENET_BOARD_ZWA2)
+  } else if (!strcmp(cmd, "led")) {
+    // {"on"?, "brightness"? 1..255} – status LED of the ZWA-2, stored
+    if (in["on"].is<bool>()) ledUserOn = in["on"].as<bool>();
+    if (!in["brightness"].isNull()) {
+      const int v = in["brightness"] | -1;
+      if (v < 1 || v > 255) return replyErr(id, "bad_args", "brightness 1..255");
+      ledBrightness = (uint8_t)v;
+    }
+    prefs.putBool("ledon", ledUserOn);
+    prefs.putUChar("ledb", ledBrightness);
+    ledStatus(millis(), true);
+    JsonDocument d;
+    d["re"] = id;
+    d["ok"] = true;
+    fillRadio(d["radio"].to<JsonObject>());
+    emit(d);
+#endif
   } else if (!strcmp(cmd, "monitor")) {
     monitor = in["on"] | false;
     replyOk(id);
@@ -1148,6 +1187,8 @@ void setup() {
 #if defined(ENET_BOARD_ZWA2)
   zwa2::begin(kFwVersion, false);  // command mode of the USB bridge; starts the UART to the radio chip
   radioOk = radio.begin(Serial1);
+  ledUserOn = prefs.getBool("ledon", true);
+  ledBrightness = prefs.getUChar("ledb", 64);
 #else
   freqOffset = prefs.getChar("foff", factoryFoffValid ? factoryFoff : CC1101_FREQ_OFFSET);
   radioOk = radio.begin(freqOffset);
@@ -1188,6 +1229,7 @@ void loop() {
   if (radioOk) {
     radio.poll();
     receiveModem();
+    ledStatus(now);
   }
 #else
   if (radioOk) {

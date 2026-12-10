@@ -35,6 +35,8 @@ class Zg23Modem {
   TxResult transmit(const uint8_t* frame, size_t len, uint16_t maxWaitMs = 30);
   bool lbtOverrun() const { return lbtOverrun_; }  // last transmit: sent despite busy channel
   bool setPower(int16_t deciDbm);
+  // Status LED (modem 0.2.0+): base colour, flash colour for every telegram, flash time in 10 ms; no reply.
+  void setLed(const uint8_t rgb[3], const uint8_t flash[3], uint8_t flash10ms);
   // Keeps the link alive: asks for the status every second. false = no answer for 3 s.
   bool alive(uint32_t now);
   // The link was interrupted (e.g. pass-through to the bootloader): drop partial data.

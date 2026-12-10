@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "app.h"
+#include "led.h"
 #include "modem_proto.h"
 #include "sl_iostream.h"
 #include "sl_iostream_init_usart_instances.h"
@@ -18,13 +19,14 @@
 #include "sl_sleeptimer.h"
 
 #define FW_MAJOR 0
-#define FW_MINOR 1
+#define FW_MINOR 2
 #define FW_PATCH 0
 
 #define DEFAULT_POWER_DDBM 100  // +10 dBm like the CC1101 bridges; ZG23 up to +20 dBm, legal limit 25 mW ERP
 #define TX_PREAMBLE_BITS 78     // like the CC1101 bridge (39 chip pairs); unit to be verified with the SDR
 #define RSSI_BATCH 20           // samples per MP_RSSI message (every 100 ms)
 #define TX_TIMEOUT_MS 300       // safety net if no TX completion event arrives
+#define HOST_LOST_MS 5000       // no message from the bridge for this long: red LED (it asks every second)
 
 static sl_rail_handle_t rail;
 static mp_decoder dec;
@@ -37,6 +39,7 @@ static volatile bool tx_sent;
 static volatile bool rssi_tick;
 
 static uint32_t rx_ok, rx_error, tx_count;
+static uint32_t host_heard;
 static int16_t power_ddbm;
 
 enum { TX_IDLE, TX_LBT, TX_SENDING };
@@ -81,6 +84,7 @@ static void on_rssi_timer(sl_sleeptimer_timer_handle_t* handle, void* data) {
 void app_init(void) {
   rail = sl_rail_util_get_handle(SL_RAIL_UTIL_HANDLE_INST0);
   mp_decoder_init(&dec);
+  led_init();
   // The UART must keep receiving: no EM2 (EM1 still sleeps between interrupts)
   sl_power_manager_add_em_requirement(SL_POWER_MANAGER_EM1);
   sl_rail_set_tx_power_dbm(rail, DEFAULT_POWER_DDBM);
@@ -110,7 +114,11 @@ static void handle_command(const uint8_t* m, size_t n) {
   const uint8_t type = m[0];
   const uint8_t* d = m + 1;
   const size_t dl = n - 1;
+  host_heard = now_ms();
   switch (type) {
+    case MP_LED:
+      if (dl >= 7) led_set(d[0], d[1], d[2], d[3], d[4], d[5], (uint16_t)(d[6] * 10u));
+      break;
     case MP_HELLO:
       send_info();
       break;
@@ -183,6 +191,7 @@ static void forward_rx_packets(void) {
       msg[0] = (uint8_t)rssi;
       send(MP_RX, msg, 1u + len);
       ++rx_ok;
+      led_flash();
     } else {
       const uint8_t e[2] = {MP_RXERR_ABORTED, (uint8_t)rssi};
       send(MP_RX_ERROR, e, sizeof(e));
@@ -235,6 +244,7 @@ static void run_tx(void) {
       tx_state = TX_IDLE;
       if (tx_sent) {
         ++tx_count;
+        led_flash();
         send_tx_done(tx_busy_overrun ? MP_TX_OK_BUSY : MP_TX_OK);
       } else {
         send_tx_done(MP_TX_ERROR);
@@ -257,6 +267,9 @@ void app_process_action(void) {
   report_rx_errors();
   run_tx();
   sample_rssi();
+  const uint32_t now = now_ms();
+  if (now - host_heard >= HOST_LOST_MS) led_host_lost();
+  led_process(now);
 }
 
 void sl_rail_util_on_event(sl_rail_handle_t h, sl_rail_events_t events) {

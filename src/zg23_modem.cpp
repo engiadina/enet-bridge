@@ -154,6 +154,11 @@ Zg23Modem::TxResult Zg23Modem::transmit(const uint8_t* frame, size_t len, uint16
   }
 }
 
+void Zg23Modem::setLed(const uint8_t rgb[3], const uint8_t flash[3], uint8_t flash10ms) {
+  const uint8_t d[7] = {rgb[0], rgb[1], rgb[2], flash[0], flash[1], flash[2], flash10ms};
+  send(MP_LED, d, sizeof(d));
+}
+
 bool Zg23Modem::setPower(int16_t deciDbm) {
   uint8_t p[2];
   mp_put16(p, (uint16_t)deciDbm);
