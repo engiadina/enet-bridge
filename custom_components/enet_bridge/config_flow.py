@@ -156,7 +156,10 @@ class EnetConfigFlow(ConfigFlow, domain=DOMAIN):
         if self._error or not self._new_port:
             return self.async_abort(reason="zwa2_failed",
                                     description_placeholders={"fehler": self._error or tr("unbekannt")})
-        if self._async_current_entries(include_ignore=False):  # running installation: switch over via Reconfigure
+        if entries := self._async_current_entries(include_ignore=False):  # running installation: via Reconfigure
+            for entry in entries:  # already on this stick (converted back and forth): connect again right away
+                if entry.data.get(CONF_PORT) == self._new_port:
+                    self.hass.config_entries.async_schedule_reload(entry.entry_id)
             return self.async_abort(reason="zwa2_converted", description_placeholders={"port": self._new_port})
         self._preset_port = self._new_port
         return await self.async_step_user()

@@ -18,6 +18,7 @@ Everything here blocks (serial I/O, esptool) and runs in the executor.
 from __future__ import annotations
 
 import glob
+import tempfile
 import logging
 import time
 from collections.abc import Callable
@@ -33,10 +34,13 @@ _LOGGER = logging.getLogger(__name__)
 BY_ID = "/dev/serial/by-id"
 ORIGINAL_NAME = "nabu_casa_zwa-2"
 OURS_NAME = "enet_bridge_enet_bridge"
-ROM_NAME = "espressif_usb_jtag_serial_debug_unit"
+# ROM bootloader of the ESP32-S3: after "BE" from our firmware the USB-Serial/JTAG unit, after "BE" from the Nabu Casa
+# bridge its USB-OTG download mode (seen on the device)
+ROM_NAMES = ("espressif_usb_jtag_serial_debug_unit", "espressif_esp32-s3")
 
 TRIGGER_BAUDS = (150, 300, 600)
 RADIO_BAUD = 115200
+NVS_OFFSET, NVS_SIZE = 0x9000, 0x5000  # partitions_zwa2.csv
 
 # XMODEM-CRC (Gecko bootloader)
 SOH, EOT, ACK, NAK, CAN, CRC_REQ = 0x01, 0x04, 0x06, 0x15, 0x18, ord("C")
@@ -60,7 +64,8 @@ def is_ours(port: str) -> bool:
 def mac_of(port: str) -> str | None:
     """MAC (12 hex digits, upper case) from the by-id name of a ZWA-2 in any mode."""
     name = port.rsplit("/", 1)[-1]
-    for prefix in ("usb-Nabu_Casa_ZWA-2_", "usb-eNet_Bridge_eNet_Bridge_", "usb-Espressif_USB_JTAG_serial_debug_unit_"):
+    for prefix in ("usb-Nabu_Casa_ZWA-2_", "usb-eNet_Bridge_eNet_Bridge_", "usb-Espressif_USB_JTAG_serial_debug_unit_",
+                   "usb-Espressif_ESP32-S3_"):
         if name.startswith(prefix):
             mac = name[len(prefix):].split("-if", 1)[0].replace(":", "").upper()
             return mac if len(mac) == 12 else None
@@ -72,15 +77,16 @@ def originals() -> list[str]:
     return sorted(p for p in glob.glob(f"{BY_ID}/*") if is_original(p))
 
 
-def find_port(kind: str, mac: str, timeout: float = 15.0) -> str:
-    """Wait until the ZWA-2 with this MAC appears in the given mode (ORIGINAL_NAME, OURS_NAME, ROM_NAME)."""
+def find_port(kind: str | tuple[str, ...], mac: str, timeout: float = 15.0) -> str:
+    """Wait until the ZWA-2 with this MAC appears in the given mode (ORIGINAL_NAME, OURS_NAME, ROM_NAMES)."""
+    kinds = (kind,) if isinstance(kind, str) else kind
     deadline = time.monotonic() + timeout
     while True:
         for p in glob.glob(f"{BY_ID}/*"):
-            if kind in _name(p) and mac_of(p) == mac:
+            if any(k in _name(p) for k in kinds) and mac_of(p) == mac:
                 return p
         if time.monotonic() >= deadline:
-            raise RuntimeError(tr("zwa2_nicht_gefunden", mac=mac, modus=kind))
+            raise RuntimeError(tr("zwa2_nicht_gefunden", mac=mac, modus=" / ".join(kinds)))
         time.sleep(0.25)
 
 
@@ -171,6 +177,13 @@ def flash_radio(port: str, gbl: bytes, progress: Callable[[float], None] | None 
 
     command(port, b"BZ")
     with serial.Serial(port, RADIO_BAUD, timeout=1) as ser:
+        # The USB bridge sets its radio UART from the host's line coding. On Linux, opening at 115200 after the
+        # trigger rates left it at 300 baud (seen on the device; macOS sends the rate on open): change it once while
+        # the port is open, so the bridge surely receives 115200.
+        ser.baudrate = RADIO_BAUD // 2
+        time.sleep(0.2)
+        ser.baudrate = RADIO_BAUD
+        time.sleep(0.2)
         ser.reset_input_buffer()
         # Gecko bootloader menu ("1. upload gbl / 2. run / 3. ebl info", prompt "BL > "): "ebl info" prints it
         _menu(ser)
@@ -198,17 +211,20 @@ def flash_esp(port: str, image: tuple[tuple[str, Path], ...], erase_nvs: bool = 
     if not mac:
         raise RuntimeError(tr("zwa2_kein_stick", port=port))
     command(port, b"BE")
-    rom = find_port(ROM_NAME, mac)
-    if erase_nvs:  # converting: the Nabu Casa firmware leaves its own NVS data
-        _esptool(esptool, ["--chip", "esp32s3", "--port", rom, "--before", "no-reset", "--after", "no-reset",
-                           "erase-region", "0x9000", "0x5000"])
-    # watchdog reset: after "BE" from our firmware (forced download boot) a hard reset via RTS stays in the ROM
-    # bootloader (seen on the device)
+    rom = find_port(ROM_NAMES, mac)
+    # One esptool run only: in the USB-OTG download mode (after "BE" from the Nabu Casa bridge) the ROM re-enumerates
+    # when esptool ends, a second run finds no port (seen on the device). Watchdog reset: after "BE" from our
+    # firmware (forced download boot) a hard reset via RTS stays in the ROM bootloader.
     argv = ["--chip", "esp32s3", "--port", rom, "--baud", "460800", "--before", "no-reset", "--after",
             "watchdog-reset", "write-flash", "-z"]
-    for address, file_ in image:
-        argv += [address, str(file_)]
-    _esptool(esptool, argv)
+    with tempfile.TemporaryDirectory() as tmp:
+        if erase_nvs:  # converting: blank NVS (0xFF), the Nabu Casa firmware leaves its own data there
+            blank = Path(tmp) / "nvs_blank.bin"
+            blank.write_bytes(b"\xff" * NVS_SIZE)
+            argv += [hex(NVS_OFFSET), str(blank)]
+        for address, file_ in image:
+            argv += [address, str(file_)]
+        _esptool(esptool, argv)
     return find_port(OURS_NAME, mac, timeout=20)
 
 

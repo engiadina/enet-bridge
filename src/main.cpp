@@ -42,7 +42,7 @@
 #include "esp_efuse.h"
 #endif
 
-static const char* kFwVersion = "0.8.36";
+static const char* kFwVersion = "0.8.37";
 static const int kProtoVersion = 1;
 #if defined(ENET_BOARD_ZWA2)
 static const char* kNoRadio = "Funkmodem (ZG23) nicht erkannt";
@@ -693,15 +693,27 @@ static void emitRadio() {
 }
 
 #if defined(ENET_BOARD_ZWA2)
-// Status LED on the ZG23 (4 x WS2812, modem 0.2.0+): green = ready, red = no configuration from Home Assistant yet;
+// Status LED on the ZG23 (4 x WS2812, modem 0.2.0+): green = ready, red = no configuration from Home Assistant yet,
+// red blinking = Home Assistant not connected;
 // the modem flashes it for every telegram and blinks red on its own if this firmware stops talking to it.
 // On/off and brightness come from Home Assistant (command led), stored in NVS. Sent every 2 s: a restarted modem
 // gets it again without extra state.
 static void ledStatus(uint32_t now, bool force = false) {
   static uint32_t last = 0;
-  if (!radioOk || (!force && now - last < 2000)) return;
+  static bool blinkOn = false;
+  // Home Assistant connected = port open with DTR (TinyUSB reports it; the integration sets DTR for the ZWA-2).
+  // Without it: red blinking, the bridge still switches and answers keys on its own.
+  const bool host = (bool)Serial;
+  const uint32_t period = host ? 2000 : 500;
+  if (!radioOk || (!force && now - last < period)) return;
   last = now;
   const uint8_t b = ledUserOn ? ledBrightness : 0;
+  if (!host) {
+    blinkOn = !blinkOn;
+    const uint8_t red[3] = {blinkOn ? b : (uint8_t)0, 0, 0};
+    radio.setLed(red, red, 0);
+    return;
+  }
   const uint8_t base[3] = {cfgValid ? (uint8_t)0 : b, cfgValid ? b : (uint8_t)0, 0};
   const uint8_t flash[3] = {(uint8_t)(b / 2), (uint8_t)(b / 2), b};
   radio.setLed(base, flash, b ? 15 : 0);  // 150 ms
