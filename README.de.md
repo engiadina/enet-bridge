@@ -119,7 +119,7 @@ im Modellnamen. Wer eines davon hat: Bitte melden, ob es funktioniert (am besten
 | REG-Schalt-/Dimmmodule | 5430 00, 5433 00 | wie die Mini-Aktoren |
 | Weitere Dimmaktoren (gleicher Kanaltyp wie der getestete Mini-Dimmer) | System-2000-Schalt-/Dimmaufsatz (5490), Steuereinheit 1–10 V Mini (5421 00) | dimmbares Licht |
 | Universalsender | 2fach Mini (5453 00) – nur Betriebsart Wippe | Wippe als Ereignis |
-| Steinel-Bewegungsmelder mit Lichtausgang | sensIQ eNet, XLED PRO eNet (Square/Wide) – XLED PRO und sensIQ v2: Einlernen braucht die Produktnummer eines echten Geräts (bitte melden), Import aus einem Server-Export geht | Licht (XLED PRO: Haupt- und Grundlicht), Bewegung, Helligkeit |
+| Steinel-Bewegungsmelder mit Lichtausgang | sensIQ eNet (Steinel 0204xx, z. B. 020415 inox), XLED PRO eNet (Square/Wide) – XLED PRO und sensIQ v2: Einlernen braucht die Produktnummer eines echten Geräts (bitte melden), Import aus einem Server-Export geht | Licht (XLED PRO: Haupt- und Grundlicht), Bewegung, Helligkeit |
 | Bedienaufsätze | Memory (5492, 5493) und Standard (5494, 5495) auf System-3000-Schalt-, Schalt-2fach-, Dimm- oder Jalousieeinsatz | Licht oder Rollladen je nach Einsatz, Wippe als Ereignis |
 
 Gerätedefinitionen (Parameter) für alle 45 eNet-Gerätetypen des Katalogs sind enthalten. Verschlüsselte Anlagen
