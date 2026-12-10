@@ -67,6 +67,15 @@ void radioReset() {
   gpio_set_level((gpio_num_t)kPinRadioReset, 1);
 }
 
+// Radio UART at another baud rate. A full restart of the UART: Serial1.updateBaudRate() left the link to the ZG23
+// garbled until the next ESP restart (seen on the device).
+void setRadioBaud(uint32_t baud) {
+  radioBaud = baud;
+  Serial1.end();
+  Serial1.setRxBufferSize(2048);
+  Serial1.begin(baud, SERIAL_8N1, kPinRadioRx, kPinRadioTx);
+}
+
 void onUsbEvent(void*, esp_event_base_t base, int32_t id, void* data) {
   if (base != ARDUINO_USB_CDC_EVENTS || id != ARDUINO_USB_CDC_LINE_CODING_EVENT) return;
   const uint32_t baud = ((arduino_usb_cdc_event_data_t*)data)->line_coding.bit_rate;
@@ -92,10 +101,7 @@ void execute(cmdmode::Action a) {
     case cmdmode::Action::RadioReset:
       radioReset();
       passThroughOn = passThroughAlwaysOn;
-      if (!passThroughOn && radioBaud != kRadioBaud) {  // back to the modem driver: its fixed baud rate
-        radioBaud = kRadioBaud;
-        Serial1.updateBaudRate(radioBaud);
-      }
+      if (!passThroughOn && radioBaud != kRadioBaud) setRadioBaud(kRadioBaud);  // the modem driver's fixed rate
       break;
     case cmdmode::Action::EspBootloader:
       Serial.flush();
@@ -113,10 +119,7 @@ void execute(cmdmode::Action a) {
 }
 
 void pumpPassThrough() {
-  if (hostBaud != radioBaud) {
-    radioBaud = hostBaud;
-    Serial1.updateBaudRate(radioBaud);
-  }
+  if (hostBaud != radioBaud) setRadioBaud(hostBaud);
   uint8_t buf[256];
   size_t n = Serial1.available();
   if (n) {

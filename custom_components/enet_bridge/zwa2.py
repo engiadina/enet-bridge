@@ -155,6 +155,15 @@ def _read_until(ser, marker: bytes, timeout: float) -> bytes:
     raise RuntimeError(tr("zwa2_bootloader_stumm"))
 
 
+def _menu(ser) -> None:
+    """Bring up the bootloader menu and leave nothing behind it: a newline and "3" each print the menu, so a second
+    prompt still in the buffer would later look like a firmware that does not start."""
+    ser.write(b"\n")
+    _read_until(ser, b"BL > ", 5)
+    time.sleep(0.2)
+    ser.reset_input_buffer()
+
+
 def flash_radio(port: str, gbl: bytes, progress: Callable[[float], None] | None = None) -> None:
     """Write a .gbl to the radio chip: bootloader via "BZ", XMODEM upload, run it, end the pass-through ("RZ").
     Works with the original firmware of the stick and with ours (the stick stays on the same port)."""
@@ -164,16 +173,14 @@ def flash_radio(port: str, gbl: bytes, progress: Callable[[float], None] | None 
     with serial.Serial(port, RADIO_BAUD, timeout=1) as ser:
         ser.reset_input_buffer()
         # Gecko bootloader menu ("1. upload gbl / 2. run / 3. ebl info", prompt "BL > "): "ebl info" prints it
-        ser.write(b"\n3")
-        _read_until(ser, b"BL > ", 5)
+        _menu(ser)
         ser.write(b"1")
         xmodem_send(ser, gbl, progress)
         status = _read_until(ser, b"Serial upload ", 10) + ser.read(16)
         if b"Serial upload complete" not in status:
             _LOGGER.debug("ZWA-2 bootloader upload status: %r", status[-60:])
             raise RuntimeError(tr("zwa2_abgelehnt"))
-        ser.write(b"\n3")
-        _read_until(ser, b"BL > ", 5)
+        _menu(ser)
         ser.write(b"2")  # run; if the menu comes back, the firmware did not start
         if b"BL > " in ser.read(200):
             raise RuntimeError(tr("zwa2_startet_nicht"))
@@ -195,8 +202,10 @@ def flash_esp(port: str, image: tuple[tuple[str, Path], ...], erase_nvs: bool = 
     if erase_nvs:  # converting: the Nabu Casa firmware leaves its own NVS data
         _esptool(esptool, ["--chip", "esp32s3", "--port", rom, "--before", "no-reset", "--after", "no-reset",
                            "erase-region", "0x9000", "0x5000"])
-    argv = ["--chip", "esp32s3", "--port", rom, "--baud", "460800", "--before", "no-reset", "--after", "hard-reset",
-            "write-flash", "-z"]
+    # watchdog reset: after "BE" from our firmware (forced download boot) a hard reset via RTS stays in the ROM
+    # bootloader (seen on the device)
+    argv = ["--chip", "esp32s3", "--port", rom, "--baud", "460800", "--before", "no-reset", "--after",
+            "watchdog-reset", "write-flash", "-z"]
     for address, file_ in image:
         argv += [address, str(file_)]
     _esptool(esptool, argv)

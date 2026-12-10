@@ -1,4 +1,4 @@
-# Home Assistant Connect ZWA-2 (ESP32-S3): layout that fits 2 MB flash, no OTA
+# Home Assistant Connect ZWA-2 (ESP32-S3, 8 MB flash): no OTA, the integration flashes over USB
 # Name,   Type, SubType, Offset,  Size
 nvs,      data, nvs,     0x9000,  0x5000
-factory,  app,  factory, 0x10000, 0x1F0000
+factory,  app,  factory, 0x10000, 0x3F0000
