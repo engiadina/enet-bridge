@@ -224,7 +224,10 @@ class Hub:
         self._last_sensor_scene: tuple[Any, float] = (None, 0.0)
         self.battery_low: dict[str, bool] = {}  # transmitter SN → battery low (from the RF info bit, FW 0.8.8+)
         self._battery_warned: dict[str, float] = {}  # transmitter SN → time.monotonic() of the last log warning
-        self.unknown_devices: dict[str, dict[str, Any]] = {}  # SN → product number at pairing (diagnostics)
+        # SN → product number at pairing (diagnostics). Kept in hass.data: every pairing attempt reloads the entry,
+        # and the diagnostics are downloaded after a failed one
+        self.unknown_devices: dict[str, dict[str, Any]] = self.hass.data.setdefault(
+            f"{DOMAIN}_unknown_devices", {}).setdefault(self.entry_id, {})
         self.param_groups: list[ParamGroup] = []
         for g in self.installation.get("geraete", []):
             d = self.definitions.get(g.get("typ", ""))
