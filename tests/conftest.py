@@ -126,8 +126,9 @@ def fake_serial(sim: BridgeSim) -> Generator[None]:
 @pytest.fixture
 def flash(sim: BridgeSim) -> Generator[MagicMock]:
     """Flashing the bridge never runs esptool in the tests; afterwards the bridge reports the bundled version."""
-    def flashed(*args):
+    def flashed(port, *args):
         sim.fw = (Path(__file__).parents[1] / "custom_components/enet_bridge/bridge_fw/version.txt").read_text().strip()
+        return port  # like firmware.flash: the port afterwards
 
     with patch("custom_components.enet_bridge.firmware.flash", side_effect=flashed) as m:
         yield m

@@ -22,7 +22,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from . import esp_config, firmware, layouts, versions
+from . import esp_config, firmware, layouts, versions, zwa2
 from .bridge import Bridge, BridgeError, foreign_radio, network_port
 from .const import CONF_BRIDGE_ID, CONF_PORT, KIND_DIMMER, KIND_BLIND, KIND_SWITCH, KIND_KEY, KIND_ROCKER, DOMAIN, SENSOR_TYPES
 from .installation import InstallationStore
@@ -1249,10 +1249,14 @@ class Hub:
         async_dispatcher_send(self.hass, self.signal("bridge"))
         try:
             await self.hass.async_add_executor_job(self.bridge.release)
-            # package from the hello; blank ESP (no bridge) → esptool detects the chip
+            # package from the hello; blank ESP (no bridge) → esptool detects the chip – except on a ZWA-2 with our
+            # firmware that does not answer: its port name tells, and only the ZWA-2 way (command mode "BE") works
             info = self.bridge.info
-            chip = None if self.no_bridge else firmware.package(info)
             port = self.bridge.port
+            if not self.no_bridge:
+                chip = firmware.package(info)
+            else:
+                chip = firmware.ZWA2 if zwa2.is_ours(port) else None
             if chip == firmware.ZWA2 and self._modem_outdated(info):
                 await self.hass.async_add_executor_job(firmware.flash_modem, port)
                 _LOGGER.warning("ZWA-2 radio modem firmware %s installed", self.modem_bundle)
