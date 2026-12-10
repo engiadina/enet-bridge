@@ -42,7 +42,7 @@
 #include "esp_efuse.h"
 #endif
 
-static const char* kFwVersion = "0.8.35";
+static const char* kFwVersion = "0.8.36";
 static const int kProtoVersion = 1;
 #if defined(ENET_BOARD_ZWA2)
 static const char* kNoRadio = "Funkmodem (ZG23) nicht erkannt";
@@ -661,7 +661,7 @@ static void readBoardData() {
 
 #if defined(ENET_BOARD_ZWA2)
 static bool ledUserOn = true;  // status LED of the ZWA-2 (ledStatus), from Home Assistant
-static uint8_t ledBrightness = 160;
+static uint8_t ledBrightness = 255;
 #endif
 static void fillRadio(JsonObject r) {
 #if defined(ENET_BOARD_ZWA2)
@@ -704,7 +704,7 @@ static void ledStatus(uint32_t now, bool force = false) {
   const uint8_t b = ledUserOn ? ledBrightness : 0;
   const uint8_t base[3] = {cfgValid ? (uint8_t)0 : b, cfgValid ? b : (uint8_t)0, 0};
   const uint8_t flash[3] = {(uint8_t)(b / 2), (uint8_t)(b / 2), b};
-  radio.setLed(base, flash, b ? 5 : 0);
+  radio.setLed(base, flash, b ? 15 : 0);  // 150 ms
 }
 
 // Check the modem continuously (status request every second): no answer for 3 s -> radio.ok = false, then
@@ -1188,7 +1188,7 @@ void setup() {
   zwa2::begin(kFwVersion, false);  // command mode of the USB bridge; starts the UART to the radio chip
   radioOk = radio.begin(Serial1);
   ledUserOn = prefs.getBool("ledon", true);
-  ledBrightness = prefs.getUChar("ledb", 160);
+  ledBrightness = prefs.getUChar("ledb", 255);
 #else
   freqOffset = prefs.getChar("foff", factoryFoffValid ? factoryFoff : CC1101_FREQ_OFFSET);
   radioOk = radio.begin(freqOffset);
