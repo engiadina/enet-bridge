@@ -6,11 +6,14 @@ import time
 from typing import Any
 
 from homeassistant.components.light import ATTR_BRIGHTNESS, ColorMode, LightEntity
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import EnetConfigEntry, channel_info
+from homeassistant.const import EntityCategory
+
+from . import EnetConfigEntry, bridge_info, channel_info
 from .bridge import BridgeError
 from .const import KIND_DIMMER
 from .entity import EnetEntity
@@ -27,7 +30,68 @@ PARALLEL_UPDATES = 0
 async def async_setup_entry(hass: HomeAssistant, entry: EnetConfigEntry,
                             async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     hub = entry.runtime_data
-    async_add_entities(EnetLight(hub, k) for k in hub.channels_)
+    async_add_entities([EnetLight(hub, k) for k in hub.channels_])
+
+    # Status LED only on a ZWA-2 – known after the first hello, which may come after the platform setup
+    @callback
+    def add_led() -> None:
+        if hub.is_zwa2 and not added:
+            added.append(True)
+            async_add_entities([StatusLed(hub)])
+
+    added: list[bool] = []
+    entry.async_on_unload(async_dispatcher_connect(hass, hub.signal("bridge"), add_led))
+    add_led()
+
+
+class StatusLed(EnetEntity, LightEntity):
+    """Status LED of a Home Assistant Connect ZWA-2 (green = ready, red = no configuration, flash per telegram):
+    on/off and brightness; the colours are set by the bridge."""
+
+    _attr_translation_key = "status_led"
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_icon = "mdi:led-on"
+    _attr_color_mode = ColorMode.BRIGHTNESS
+    _attr_supported_color_modes = {ColorMode.BRIGHTNESS}
+
+    def __init__(self, hub: Hub) -> None:
+        super().__init__(hub)
+        self._attr_unique_id = f"{hub.entry_id}_status_led"
+        self._attr_device_info = bridge_info(hub)
+
+    @property
+    def _led(self) -> dict[str, Any]:
+        return self.hub.bridge.info.get("radio", {}).get("led", {})
+
+    @property
+    def available(self) -> bool:
+        return super().available and bool(self._led)
+
+    @property
+    def is_on(self) -> bool | None:
+        return self._led.get("on")
+
+    @property
+    def brightness(self) -> int | None:
+        return self._led.get("brightness")
+
+    async def _set(self, **fields: Any) -> None:
+        try:
+            reply = await self.hub.bridge.command("led", **fields)
+        except BridgeError as err:
+            raise HomeAssistantError(str(err)) from err
+        if "radio" in reply:
+            self.hub.bridge.info["radio"] = reply["radio"]
+        self.async_write_ha_state()
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        fields: dict[str, Any] = {"on": True}
+        if ATTR_BRIGHTNESS in kwargs:
+            fields["brightness"] = max(1, int(kwargs[ATTR_BRIGHTNESS]))
+        await self._set(**fields)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._set(on=False)
 
 
 class EnetLight(EnetEntity, LightEntity):

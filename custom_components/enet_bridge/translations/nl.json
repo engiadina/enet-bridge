@@ -299,6 +299,11 @@
       "daemmerung_aus_aktion": {
         "name": "Schemering uit: scène"
       }
+    },
+    "light": {
+      "status_led": {
+        "name": "Status-led"
+      }
     }
   },
   "services": {

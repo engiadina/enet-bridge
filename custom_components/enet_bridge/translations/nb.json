@@ -299,6 +299,11 @@
       "daemmerung_aus_aktion": {
         "name": "Skumring av: scene"
       }
+    },
+    "light": {
+      "status_led": {
+        "name": "Status-LED"
+      }
     }
   },
   "services": {

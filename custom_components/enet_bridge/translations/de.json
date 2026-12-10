@@ -299,6 +299,11 @@
       "daemmerung_aus_aktion": {
         "name": "Dämmerung aus: Szene"
       }
+    },
+    "light": {
+      "status_led": {
+        "name": "Status-LED"
+      }
     }
   },
   "services": {
