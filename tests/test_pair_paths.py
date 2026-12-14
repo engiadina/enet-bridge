@@ -175,6 +175,21 @@ async def test_frame_preparation_rejected(hass: HomeAssistant, setup_integration
     assert (g["ia"], 3, 79, 280) in sim.values  # travel time (MUDT)
     assert (g["ia"], 4, 0x41, 1) in sim.values  # the steps after the rejected one
     assert "travel time channel 1 not written" not in caplog.text and "obj 4" not in caplog.text
+    assert not [c for c in sim.sent("prop_write") if c["ia"] == g["ia"] and c["pid"] == 0x3A]  # no repeater mode
+
+
+async def test_frame_keeps_the_device_properties(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    """The parameter frame writes repeater mode, manual commissioning and acknowledgement timeout with their
+    current setting, not with the factory values (a changed setting switched the repeater off again)."""
+    hub = setup_integration.runtime_data
+    g = _device(hub, "000a00000004")  # DVT_SA1M
+    props = {x["id"]: pair.Param(x) for x in hub.definitions["DVT_SA1M"]["geraet"]}
+    hub.params.values_[g["sn"]] = {props["REPEATER_MODE_ENABLE"].key: "01", props["SUMSTATE_MAX_TIMEOUT"].key: "05"}
+    await hub.params.write_raw(g["ia"], hub.device_obj(g), 3, 2, b"\x01")
+    written = {c["pid"]: c["data"] for c in sim.sent("prop_write") if c["ia"] == g["ia"] and c["pid"] in (0x3A, 0x41, 0x42)}
+    assert written == {0x3A: "01", 0x41: "01", 0x42: "05"}
+
+
 
 
 async def test_frame_preparation_other_errors_abort(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:

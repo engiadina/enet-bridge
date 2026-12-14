@@ -384,6 +384,9 @@ class ParamStore:
         # "being programmed" indicator and actuator activity: (ia, active, purpose, errors)
         self.frame_report: Callable[[str, bool, str, str | None], None] = lambda ia, active, purpose, errors: None
         self.restore_states: Callable[[str, Any], Awaitable[None]] | None = None
+        # device properties the eNet Server writes in every parameter frame (repeater mode, manual commissioning,
+        # acknowledgement timeout): (obj, PID, value) with the current setting – only those the device type has
+        self.frame_properties: Callable[[str], list[tuple[int, int, bytes]]] = lambda ia: []
 
     def programming(self, ia: str) -> asyncio.Lock:
         """Locked while an actuator is being programmed: in the load state it acknowledges switch commands but does
@@ -454,8 +457,9 @@ class ParamStore:
         await self.bridge.request("prop_write", ia=ia, obj=obj, pid=pid, start=start, count=count, data=data.hex())
 
     async def _pw_optional(self, ia: str, obj: int, pid: int, data: bytes) -> None:
-        """Preparation write of the parameter frame that not every device supports: the blind control button
-        5491 (DVT_SJA1, firmware 4.0.3) rejects obj 4 PID 0x3A – skip it instead of aborting the frame."""
+        """Device property written in the parameter frame: a device that rejects it (e.g. a type whose catalogue
+        entry lacks it) must not abort the frame – the blind control button 5491 (DVT_SJA1) has no repeater mode
+        (PID 0x3A) and answered it with a nack (office 2026-12-14)."""
         try:
             await self._pw(ia, obj, pid, data)
         except BridgeError as err:
@@ -492,8 +496,8 @@ class ParamStore:
     async def _frame_content(self, ia: str, device_obj: int, obj: int, steps, parameter: bool) -> None:
         await self._pw(ia, device_obj, 0x39, bytes.fromhex("000000000003"))
         if parameter:
-            for pid, value in ((0x3A, 0x00), (0x41, 0x01), (0x42, 0x07)):
-                await self._pw_optional(ia, device_obj, pid, bytes([value]))
+            for prop_obj, pid, value in self.frame_properties(ia):
+                await self._pw_optional(ia, prop_obj, pid, value)
         await steps()
         if parameter:
             await self.bridge.request("prop_read", ia=ia, obj=obj, pid=0xD1, start=1, count=1)  # checksum
