@@ -408,7 +408,8 @@
         }
       },
       "progress": {
-        "suchen": "Søker – sett enheten i læremodus nå. Innlæring og programmering tar opptil 2 minutter."
+        "suchen": "Søker – sett enheten i læremodus nå. Innlæring og programmering tar opptil 2 minutter.",
+        "lesen": "Enhet funnet – enhetsparametere leses, vent litt. For DIN-skinne-enheter tar dette omtrent 2 minutter."
       },
       "abort": {
         "eingelernt": "{name} ({typ}) lært inn som {ia}.",
@@ -586,6 +587,10 @@
     "unbekannter_sender": {
       "title": "eNet: ukjent sender ({sn})",
       "description": "En sender med serienummer {sn} trykker på taster, men er ikke en del av anlegget. Legg den til: Innstillinger → Enheter og tjenester → eNet → «Legg til enhet»."
+    },
+    "keine_last": {
+      "title": "eNet: {name} – lampen defekt eller ikke tilkoblet?",
+      "description": "{name} (adresse {ia}) ble slått på og bekreftet kommandoen, men melder deretter «av». En dimmer uten last forblir av – lampen er sannsynligvis defekt, skrudd ut eller ikke tilkoblet. Sjekk lampen; meldingen forsvinner så snart dimmeren melder «på» igjen."
     },
     "szene_wird_uebertragen": {
       "title": "eNet: scenen {szene} overføres – vent litt",

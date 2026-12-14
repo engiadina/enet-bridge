@@ -10,6 +10,7 @@ from custom_components.enet_bridge import repairs
 from custom_components.enet_bridge.const import DOMAIN
 
 from .bridge_sim import BridgeSim
+from .conftest import wait_for
 from .test_ha_scenes import EVENING, ha_scenes_ready  # noqa: F401 (fixture)
 
 KITCHEN_SN = "000a00000004"
@@ -95,6 +96,30 @@ async def test_unknown_transmitter(hass: HomeAssistant, setup_integration, sim: 
     hub.check.unknown_sender("000a0000f00d")  # reported once
     hub.check.unknown_sender("")
     assert _issue(hass, hub.check._id("unbekannter_sender", "000a0000f00d")) is not None
+
+
+async def test_dimmer_without_load(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    """Switched on, acknowledged, but the status request says off: lamp broken – until the dimmer reports on."""
+    hub = setup_integration.runtime_data
+    k = next(k for k in hub.channels_ if k.ia == "0.0.6")
+    issue_id = hub.check._id("keine_last", f"{k.enet_device['sn']}/{k.nr}")
+    poll = {"ev": "state", "ia": "0.0.6", "ch": k.nr, "on": False, "percent": 0, "source": "poll"}
+    sim.emit(poll)  # off without a switch-on before: nothing
+    await hass.async_block_till_done()
+    assert _issue(hass, issue_id) is None
+    sim.no_load.add("0.0.6")
+    await hass.services.async_call("light", "turn_on", {"entity_id": "light.dimmer", "brightness": 128}, blocking=True)
+    sim.emit(poll)
+    await wait_for(hass, lambda: _issue(hass, issue_id) is not None, "load issue")
+    assert _issue(hass, issue_id).translation_placeholders["name"] == "Dimmer"
+    assert hass.states.get("light.dimmer").state == "off"
+    sim.no_load.clear()
+    await hass.services.async_call("light", "turn_on", {"entity_id": "light.dimmer"}, blocking=True)
+    await wait_for(hass, lambda: _issue(hass, issue_id) is None, "load issue gone")
+    await hass.services.async_call("light", "turn_off", {"entity_id": "light.dimmer"}, blocking=True)
+    sim.emit(poll)  # off after switching off: nothing
+    await hass.async_block_till_done()
+    assert _issue(hass, issue_id) is None
 
 
 async def test_old_issue_ids_with_serial_removed(hass: HomeAssistant, setup_integration) -> None:

@@ -408,7 +408,8 @@
         }
       },
       "progress": {
-        "suchen": "Searching – put the device into learning mode now. Teaching in and programming take up to 2 minutes."
+        "suchen": "Searching – put the device into learning mode now. Teaching in and programming take up to 2 minutes.",
+        "lesen": "Device found – reading device parameters, please wait. With DIN-rail devices this takes about 2 minutes."
       },
       "abort": {
         "eingelernt": "{name} ({typ}) taught in as {ia}.",
@@ -586,6 +587,10 @@
     "unbekannter_sender": {
       "title": "eNet: unknown sender ({sn})",
       "description": "A sender with serial {sn} presses keys but is not part of the installation. Add it: Settings → Devices & services → eNet → \"Add device\"."
+    },
+    "keine_last": {
+      "title": "eNet: {name} – lamp broken or not connected?",
+      "description": "{name} (address {ia}) was switched on and confirmed the command, but then reports \"off\". A dimmer without a load stays off – the lamp is probably broken, unscrewed or not connected. Check the lamp; this message disappears as soon as the dimmer reports \"on\" again."
     },
     "szene_wird_uebertragen": {
       "title": "eNet: scene {szene} is being transferred – please wait",
