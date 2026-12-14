@@ -103,6 +103,7 @@ TEXTS_NB: dict[str, str] = {
     "einmessen_fehler": "Måling: kjøretid ikke skrevet – {err}",
     "einmessen_nicht_lesbar": "{name}: gjeldende kjøretid kan ikke leses ({err}) – måling ikke startet",
     "einmessen_alt_zurueck": "forrige kjøretid {s} s gjenopprettet",
+    "einmessen_fehler_danach": "Måling: ny kjøretid {s} s lagret, deretter en feil – {err}",
     "einmessen_alt_offen": "forrige kjøretid {s} s ikke skrevet tilbake ennå, prøves igjen ved neste oppstart",
     "einmessen_abgebrochen_offen": "Avbrutt – forrige kjøretid {s} s ikke skrevet tilbake ennå, prøves igjen ved neste oppstart",
     "einmessen_laeuft": "Målingen pågår allerede",

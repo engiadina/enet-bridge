@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 MAX_TRAVEL_S = 600  # catalogue maximum of MUDT
-IDLE, TO_TOP, DOWN, SLATS = "bereit", "nach_oben", "ab", "lamellen"
+IDLE, STARTING, TO_TOP, DOWN, SLATS = "bereit", "startet", "nach_oben", "ab", "lamellen"
 SHUTTER, BLINDS, MARQUEE = "SHUTTER", "BLINDS", "MARQUEE"
 STORE = "einmessen_alt"  # installation: blind key → travel time (s) before an unfinished measurement
 
@@ -130,25 +130,32 @@ class Calibration:
         grp, p = self._param("MUDT")
         if p is None:
             raise BridgeError("bad_args", tr("einmessen_kein_parameter", name=g["name"]))
-        # the travel time as it is in the actuator now – not the cached value; no start without it
+        self.step = STARTING  # running from here on, before the first await: a second press is refused
         try:
-            read = await self.hub.params.read(g["ia"], g["sn"], [p])
-        except BridgeError as err:
-            raise BridgeError("unreadable", tr("einmessen_nicht_lesbar", name=g["name"], err=err)) from err
-        value = self.hub.params.value(g["sn"], p)
-        if not read or not isinstance(value, (int, float)) or value <= 0:
-            raise BridgeError("unreadable", tr("einmessen_nicht_lesbar", name=g["name"], err="–"))
-        self.old = int(value)
-        self.hub.installation.setdefault(STORE, {})[self.channel.key] = self.old
-        await self.hub.save_installation()
-        grp, mode = self._param("OPMODE")
-        self.mode = (self.hub.params.value(g["sn"], mode) if mode is not None else None) or SHUTTER
-        self.down = None
-        try:
+            if (stored := self.stored()) is not None:
+                # an earlier measurement could not write the original back yet – that one stays the original (the
+                # actuator may still hold the temporary maximum)
+                self.old = stored
+            else:
+                # the travel time as it is in the actuator now – not the cached value; no start without it
+                try:
+                    read = await self.hub.params.read(g["ia"], g["sn"], [p])
+                except BridgeError as err:
+                    raise BridgeError("unreadable", tr("einmessen_nicht_lesbar", name=g["name"], err=err)) from err
+                value = self.hub.params.value(g["sn"], p)
+                if not read or not isinstance(value, (int, float)) or value <= 0:
+                    raise BridgeError("unreadable", tr("einmessen_nicht_lesbar", name=g["name"], err="–"))
+                self.old = int(value)
+                self.hub.installation.setdefault(STORE, {})[self.channel.key] = self.old
+                await self.hub.save_installation()
+            grp, mode = self._param("OPMODE")
+            self.mode = (self.hub.params.value(g["sn"], mode) if mode is not None else None) or SHUTTER
+            self.down = None
             await self._write("MUDT", MAX_TRAVEL_S)
             await self._move("up")
         except BridgeError:
-            await self._restore()
+            self.step = IDLE
+            await self._restore()  # nothing stored yet: nothing to do
             raise
         self.step = TO_TOP
         self._switch_page(self._t("einmessen_schritt_oben"))
@@ -157,6 +164,8 @@ class Calibration:
         now = time.monotonic()
         if not self.running:
             raise BridgeError("bad_args", tr("einmessen_nicht_gestartet"))
+        if self.step == STARTING:
+            raise BridgeError("busy", tr("einmessen_laeuft"))
         await self._move("stop")
         if self.step == TO_TOP:
             await self._move("down")
@@ -179,17 +188,22 @@ class Calibration:
         seconds = max(1, min(MAX_TRAVEL_S, math.ceil(self.down or 0)))
         text = self._t("einmessen_fertig", s=seconds) if slats is None else \
             self._t("einmessen_fertig_lamellen", s=seconds, l=f"{slats:.1f}")
+        written = False
         try:
             await self._write("MUDT", seconds)
+            written = True
             self._forget()  # the new travel time is in the actuator: nothing to restore any more
             await self.hub.save_installation()
             if slats is not None:
                 await self._write("MSMT", round(slats * 1000))
             await self._move("up")  # like the manual procedure: back to the top end position
         except BridgeError as err:
-            restored = await self._restore()
-            text = tr("einmessen_fehler", err=err) + " – " + (
-                tr("einmessen_alt_zurueck", s=self.old) if restored else tr("einmessen_alt_offen", s=self.old))
+            if written:  # the new travel time is in the actuator, a later step failed
+                text = tr("einmessen_fehler_danach", s=seconds, err=err)
+            else:
+                restored = await self._restore()
+                text = tr("einmessen_fehler", err=err) + " – " + (
+                    tr("einmessen_alt_zurueck", s=self.old) if restored else tr("einmessen_alt_offen", s=self.old))
             raise
         finally:
             self.step = IDLE
@@ -200,6 +214,8 @@ class Calibration:
     async def cancel(self) -> None:
         if not self.running:
             return
+        if self.step == STARTING:  # the start is still writing: cancel once it has finished
+            raise BridgeError("busy", tr("einmessen_laeuft"))
         restored = False
         try:
             await self._move("stop")

@@ -363,6 +363,10 @@ def blocks(params: list[Param]) -> list[tuple[int, int, int, int]]:
     return out
 
 
+async def _no_properties(ia: str) -> list[tuple[int, int, bytes]]:
+    return []
+
+
 class ParamStore:
     """Cache of the raw values per device (SN → {key: hex}) with reading/writing via the bridge."""
 
@@ -386,7 +390,7 @@ class ParamStore:
         self.restore_states: Callable[[str, Any], Awaitable[None]] | None = None
         # device properties the eNet Server writes in every parameter frame (repeater mode, manual commissioning,
         # acknowledgement timeout): (obj, PID, value) with the current setting – only those the device type has
-        self.frame_properties: Callable[[str], list[tuple[int, int, bytes]]] = lambda ia: []
+        self.frame_properties: Callable[[str], Awaitable[list[tuple[int, int, bytes]]]] = _no_properties
 
     def programming(self, ia: str) -> asyncio.Lock:
         """Locked while an actuator is being programmed: in the load state it acknowledges switch commands but does
@@ -504,7 +508,7 @@ class ParamStore:
     async def _frame_content(self, ia: str, device_obj: int, obj: int, steps, parameter: bool) -> None:
         await self._pw(ia, device_obj, 0x39, bytes.fromhex("000000000003"))
         if parameter:
-            for prop_obj, pid, value in self.frame_properties(ia):
+            for prop_obj, pid, value in await self.frame_properties(ia):
                 await self._pw_optional(ia, prop_obj, pid, value)
         await steps()
         if parameter:

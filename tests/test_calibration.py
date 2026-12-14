@@ -152,3 +152,42 @@ def test_status_texts() -> None:
         assert c.status()
     c.mode, c.step = cal_module.MARQUEE, cal_module.DOWN
     assert c.status() and c.elapsed() is not None
+
+
+async def test_second_press_refused_and_original_kept(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    """HACS review: a second start while the first is still writing is refused, and an original that could not be
+    written back yet is kept (not replaced by the temporary 600 s)."""
+    hub = setup_integration.runtime_data
+    blind = next(k for k in hub.blinds if k.ia == "0.0.7")
+    c = cal_module.calibration(hub, blind)
+    c._switch_page = lambda text: None
+    c.step = cal_module.STARTING
+    with pytest.raises(cal_module.BridgeError, match="already running"):
+        await c.start()
+    with pytest.raises(cal_module.BridgeError):
+        await c.cancel()
+    c.step = cal_module.IDLE
+    hub.installation[cal_module.STORE] = {blind.key: 90}  # restore failed earlier, actuator still at 600 s
+    sim.values[MUDT] = "0258"
+    await c.start()
+    assert c.old == 90 and hub.installation[cal_module.STORE][blind.key] == 90
+    writes = len(sim.sent("prop_write"))
+    await c.cancel()
+    assert "005a" in _travel_writes(sim, writes)
+
+
+async def test_finish_error_after_the_new_time_was_written(hass: HomeAssistant, setup_integration,
+                                                          sim: BridgeSim) -> None:
+    hub = setup_integration.runtime_data
+    blind = next(k for k in hub.blinds if k.ia == "0.0.7")
+    sim.values[MUDT] = "005a"
+    c = cal_module.calibration(hub, blind)
+    texts: list[str] = []
+    c._switch_page = texts.append
+    await c.start()
+    c.step, c.down = cal_module.DOWN, 40.0
+    with patch.object(c, "_move", side_effect=cal_module.BridgeError("timeout", "x")):
+        with pytest.raises(cal_module.BridgeError):
+            await c._finish(None)
+    assert "40 s" in texts[-1] and "restored" not in texts[-1]  # the new time is in the actuator
+    assert blind.key not in hub.installation[cal_module.STORE]
