@@ -384,6 +384,9 @@ class ParamStore:
         # "being programmed" indicator and actuator activity: (ia, active, purpose, errors)
         self.frame_report: Callable[[str, bool, str, str | None], None] = lambda ia, active, purpose, errors: None
         self.restore_states: Callable[[str, Any], Awaitable[None]] | None = None
+        # device properties the eNet Server writes in every parameter frame (repeater mode, manual commissioning,
+        # acknowledgement timeout): (obj, PID, value) with the current setting – only those the device type has
+        self.frame_properties: Callable[[str], list[tuple[int, int, bytes]]] = lambda ia: []
 
     def programming(self, ia: str) -> asyncio.Lock:
         """Locked while an actuator is being programmed: in the load state it acknowledges switch commands but does
@@ -461,6 +464,17 @@ class ParamStore:
     async def _pw(self, ia: str, obj: int, pid: int, data: bytes, start: int = 1, count: int = 1) -> None:
         await self.bridge.request("prop_write", ia=ia, obj=obj, pid=pid, start=start, count=count, data=data.hex())
 
+    async def _pw_optional(self, ia: str, obj: int, pid: int, data: bytes) -> None:
+        """Device property written in the parameter frame: a device that rejects it (e.g. a type whose catalogue
+        entry lacks it) must not abort the frame – the blind control button 5491 (DVT_SJA1) has no repeater mode
+        (PID 0x3A) and answered it with a nack (office 2026-12-14)."""
+        try:
+            await self._pw(ia, obj, pid, data)
+        except BridgeError as err:
+            if err.err != "nack":
+                raise
+            _LOGGER.debug("%s: obj %d PID 0x%02X rejected (%s) – skipped", ia, obj, pid, err)
+
     async def _frame(self, ia: str, device_obj: int, obj: int, steps, parameter: bool, purpose: str) -> None:
         """Programming frame like the eNet Server (load state, timestamp); the caller holds the locks.
         parameter: additionally preparation and checksum of the parameter memory (parameter capture),
@@ -490,9 +504,8 @@ class ParamStore:
     async def _frame_content(self, ia: str, device_obj: int, obj: int, steps, parameter: bool) -> None:
         await self._pw(ia, device_obj, 0x39, bytes.fromhex("000000000003"))
         if parameter:
-            await self._pw(ia, device_obj, 0x3A, b"\x00")
-            await self._pw(ia, device_obj, 0x41, b"\x01")
-            await self._pw(ia, device_obj, 0x42, b"\x07")
+            for prop_obj, pid, value in self.frame_properties(ia):
+                await self._pw_optional(ia, prop_obj, pid, value)
         await steps()
         if parameter:
             await self.bridge.request("prop_read", ia=ia, obj=obj, pid=0xD1, start=1, count=1)  # checksum
