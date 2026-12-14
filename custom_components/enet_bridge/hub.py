@@ -170,6 +170,7 @@ class ChannelState:
     motion: int | None = None  # blind only: motion 0 stopped top, 1 stopped bottom, 2 moving up, 3 moving down
     known: bool = False
     reported: float = 0.0  # time.monotonic() of the last report that was not a reply to a status request
+    switched_on: float = 0.0  # dimmer: time.monotonic() of the last switch-on by HA, until a report answers it
     moved_at: float = 0.0  # blind: time.monotonic() of the last command or position change while moving
     tracking: bool = False  # blind: position changes were reported since the command
     target: int | None = None  # blind: target position of a position command (as in the actuator)
@@ -1442,6 +1443,8 @@ class Hub:
                 self.check.answers(msg.get("ia"))
                 old_known, old_percent = z.known, z.percent
                 z.on, z.percent, z.known = bool(msg.get("on")), int(msg.get("percent", 0)), True
+                if msg.get("kind") != "blind":
+                    self.check.load(key, z, msg.get("source"))
                 if msg.get("kind") == "blind":
                     old_slat_raw = z.slat_raw
                     z.slat = msg.get("slat")

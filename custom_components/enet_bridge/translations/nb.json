@@ -584,6 +584,10 @@
       "title": "eNet: ukjent sender ({sn})",
       "description": "En sender med serienummer {sn} trykker på taster, men er ikke en del av anlegget. Legg den til: Innstillinger → Enheter og tjenester → eNet → «Legg til enhet»."
     },
+    "keine_last": {
+      "title": "eNet: {name} – lampen defekt eller ikke tilkoblet?",
+      "description": "{name} (adresse {ia}) ble slått på og bekreftet kommandoen, men melder deretter «av». En dimmer uten last forblir av – lampen er sannsynligvis defekt, skrudd ut eller ikke tilkoblet. Sjekk lampen; meldingen forsvinner så snart dimmeren melder «på» igjen."
+    },
     "szene_wird_uebertragen": {
       "title": "eNet: scenen {szene} overføres – vent litt",
       "description": "eNet-delen av scenen {szene} skrives til aktuatorene. Inntil dette er ferdig, kjøres scenen lampe for lampe via Home Assistant. Denne meldingen forsvinner av seg selv."
