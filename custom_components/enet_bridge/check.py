@@ -121,13 +121,10 @@ class Check:
     # --- Scenes ----------------------------------------------------------------
     @callback
     def check_scenes(self) -> None:
-        open_items = [s.name for s in self.hub.scenes.scenes if s.art != "ha"]
-        key = "szenen_mithoeren" if self.hub.listen_only else "szenen_nicht_umgewandelt"
+        """eNet scenes are no longer converted into HA scenes (the integration does not write scenes.yaml): remove the
+        notices of versions up to 0.18.0 that waited for the conversion."""
         for k in ("szenen_mithoeren", "szenen_nicht_umgewandelt"):
-            if k != key or not open_items:
-                self._done(k)
-        if open_items:
-            self._report_state(key, key, {"szenen": ", ".join(open_items)})
+            self._done(k)
 
     async def _await_sender(self) -> None:
         """The checks only read and are not in a hurry: pause while a transmitter is being programmed. The bridge

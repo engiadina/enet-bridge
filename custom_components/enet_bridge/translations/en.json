@@ -558,14 +558,6 @@
         }
       }
     },
-    "szenen_mithoeren": {
-      "title": "eNet: scenes are converted after listen-only mode",
-      "description": "These eNet scenes cannot be edited yet: {szenen}. To turn them into Home Assistant scenes, the scene values must be read from the actuators, and the bridge sends nothing while \"Listen only\" is on. Switch off the real eNet Server, then switch off \"Listen only\" on the bridge; the scenes are converted automatically."
-    },
-    "szenen_nicht_umgewandelt": {
-      "title": "eNet: scenes not converted yet",
-      "description": "These eNet scenes are not Home Assistant scenes yet because not all scene values could be read from the actuators: {szenen}. Conversion is retried on every start."
-    },
     "szenen_links_fehlen": {
       "title": "eNet: scene links missing",
       "fix_flow": {

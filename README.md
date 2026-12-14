@@ -229,10 +229,11 @@ device in learning mode.
    lights that have not been switched yet show “unknown” – the bridge does not send status requests.)
 4. Prepare your automations on the new button events, but leave them **off** – otherwise they trigger twice.
 5. Switch off the old automations, **unplug the eNet Server**, then switch off **“Listen only”** on the bridge.
-   The bridge now queries all actuators, converts the eNet scenes into Home Assistant scenes (*Settings →
-   Automations & scenes → Scenes*) and answers the server buttons.
-6. Remove the old eNet integration (if you used one) and, if you like, rename the new light entities to the old
-   entity IDs so that dashboards and automations keep working.
+   The bridge now queries all actuators and answers the server buttons. The scenes of the eNet Server stay
+   scenes of the integration (*Settings → Devices & services → eNet Bridge → eNet scenes*), see **Scenes** below.
+6. Remove the old eNet integration (if you used one) and, if you like, rename the new light and scene entities to
+   the old entity IDs so that dashboards and automations keep working. To edit a scene in Home Assistant's scene
+   editor, create it there once as a Home Assistant scene with the same lights.
 7. Switch on the new automations and test every button and scene.
 
 Until step 6 you can go back at any time: switch the server on again and “Listen only” on.
@@ -273,6 +274,12 @@ LED) only while no eNet Server is running; Home Assistant switches the lights ei
 **Scenes.** Create and edit them as normal Home Assistant scenes. eNet lights in a scene get the scene values
 stored in the actuators (they restart briefly while being programmed – lights flicker once). Assign a scene to a
 single button via its action select.
+
+The scenes of an eNet Server export (and those made with `enet_bridge.szene_anlegen`) are scene entities of the
+integration: they can be called, but not edited in the scene editor. They are not turned into Home Assistant scenes
+automatically: that would mean writing your `scenes.yaml`, and an integration must not change your configuration
+files (a requirement for HACS). Up to version 0.18.0 the integration did convert them; scenes converted then stay as
+they are.
 
 **Pairing.** “+” on the integration → *Add device* → put the device into learn mode (Mini actuators: press the
 button on the device for 4 s). **Removing:** delete the device in Home Assistant; it is reset to factory state.

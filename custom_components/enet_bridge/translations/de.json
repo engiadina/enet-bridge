@@ -558,14 +558,6 @@
         }
       }
     },
-    "szenen_mithoeren": {
-      "title": "eNet: Szenen werden nach dem Mithören umgewandelt",
-      "description": "Diese eNet-Szenen sind noch nicht bearbeitbar: {szenen}. Für die Umwandlung in Home-Assistant-Szenen müssen die Szenenwerte aus den Aktoren gelesen werden, und solange „Nur mithören“ an ist, sendet die Bridge nichts. Den echten eNet Server ausschalten und danach „Nur mithören“ an der Bridge ausschalten – die Szenen werden dann automatisch umgewandelt."
-    },
-    "szenen_nicht_umgewandelt": {
-      "title": "eNet: Szenen noch nicht übernommen",
-      "description": "Diese eNet-Szenen sind noch keine Home-Assistant-Szenen, weil nicht alle Szenenwerte aus den Aktoren lesbar waren: {szenen}. Die Übernahme wird bei jedem Start wiederholt; meist antwortet ein Mitglied nicht (siehe eigene Meldung)."
-    },
     "szenen_links_fehlen": {
       "title": "eNet: Szenen-Verknüpfungen fehlen",
       "fix_flow": {
