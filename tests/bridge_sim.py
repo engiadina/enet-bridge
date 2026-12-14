@@ -37,6 +37,8 @@ class BridgeSim:
         self.states: dict[tuple[str, int], dict[str, Any]] = {}  # (ia, ch) → on/percent/kind…
         self.silent: set[str] = set()   # IAs of actuators that do not answer (result timeout)
         self.nack: dict[str, int] = {}  # IA → return code of a negative acknowledgement
+        self.airtime_ms = 4600  # transmit time of the last hour (stats)
+        self.budget_used_up = False  # results "budget" (1 % transmit time used up)
         self.values: dict[tuple, str] = {}  # (ia, obj, pid, start) → hex value for prop_read / fp_read
         self.links: dict[tuple[str, int], dict[int, list[str]]] = {}  # (ia, obj) → GO → link table entries (hex)
         self.commands: list[dict[str, Any]] = []
@@ -103,6 +105,8 @@ class BridgeSim:
         if ia in self.nack:
             return out + [{"ev": "result", "id": cid, "ok": False, "ia": ia, "err": "nack", "rc": self.nack[ia],
                            "tries": 1}]
+        if self.budget_used_up:
+            return out + [{"ev": "result", "id": cid, "ok": False, "ia": ia, "err": "budget", "tries": 1}]
         return out + [{"ev": "result", "id": cid, "ok": True, "ia": ia, "tries": 1, "rssi": self.rssi, **extra}]
 
     def _state_event(self, ia: str, ch: int, source: str) -> dict[str, Any]:
@@ -117,7 +121,7 @@ class BridgeSim:
 
     def _cmd_stats(self, cid: int, cmd: dict[str, Any]) -> list[dict[str, Any]]:
         return [self._ok(cid, rx_ok=10, crc_error=0, corrected=0, invalid=0, overflow=0, tx=5, tx_busy=0,
-                         noise_dbm=-105.0, busy_pct=0.5, uptime_s=1)]
+                         noise_dbm=-105.0, busy_pct=0.5, uptime_s=1, airtime_ms=self.airtime_ms)]
 
     def _cmd_radio(self, cid: int, cmd: dict[str, Any]) -> list[dict[str, Any]]:
         if "freq_offset" in cmd:

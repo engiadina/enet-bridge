@@ -11,6 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "airtime.h"
 #include "knxrf.h"
 
 namespace enet {
@@ -26,6 +27,7 @@ constexpr uint8_t kTries = 5;
 // kSlowAckTimeoutMs for its first attempts (a single link-table or switch request takes 1.1–3 s even without repetition); one that answers within kFastAnswerMs is fast again.
 constexpr uint32_t kSlowAckTimeoutMs = 4000, kSlowAnswerMs = 300, kFastAnswerMs = 200;
 constexpr size_t kMaxSlow = 16;
+constexpr int kRcBudget = -2;  // job not sent: transmit time budget used up (result "budget")
 constexpr uint32_t kRealServerReportMs = 60000;  // report a real server at most once per minute
 // Channel busy (LBT): retry sending after kBusyRetryMs without using up an attempt, at most kBusyRetries×
 constexpr uint32_t kBusyRetryMs = 20;
@@ -185,6 +187,8 @@ class Server {
   bool runScene(uint8_t idx, uint32_t id = 0);
   size_t queueLength() const { return qCount_ + (busy_ ? 1 : 0); }
   bool slow(uint16_t ia) const { return isSlow(ia); }
+  // transmit time budget (1 % duty cycle); also used for telegrams the host sends directly ("send")
+  AirtimeBudget& budget() { return budget_; }
 
   const ChannelState& state(size_t i) const { return st_[i]; }
   int channelIndex(uint16_t ia, uint16_t handle) const;  // -1: unknown
@@ -233,6 +237,7 @@ class Server {
   uint8_t tries_ = 0, busyRetries_ = 0;
   bool txPending_ = false;  // last transmit attempt not sent because the channel was busy
   uint32_t deadline_ = 0;
+  AirtimeBudget budget_;
   uint32_t sentAt_ = 0;             // last transmitted attempt of the current job
   uint16_t slow_[kMaxSlow] = {};    // IAs of slow actuators (0 = free)
   size_t slowNext_ = 0;             // next slot to overwrite when full

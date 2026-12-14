@@ -348,6 +348,42 @@ void test_quick_answer_stays_fast() {
   TEST_ASSERT_FALSE(s.slow(0x0004));
 }
 
+void test_airtime() {
+  // 22-byte telegram (switch command): 2 blocks → 9 + 3 + 2 × 26 chip bytes = 64 → 15.6 ms
+  TEST_ASSERT_EQUAL(15625, enet::airtimeUs(22));
+  TEST_ASSERT_EQUAL(0, enet::airtimeUs(5));
+  enet::AirtimeBudget b;
+  TEST_ASSERT_EQUAL(0, b.usedMs(0));
+  for (int i = 0; i < 64; ++i) b.add(1000, 22);  // 64 × 15.625 ms = 1000 ms
+  TEST_ASSERT_EQUAL(1000, b.usedMs(1000));
+  TEST_ASSERT_EQUAL(1000, b.usedMs(59 * 60000));  // still within the hour
+  TEST_ASSERT_EQUAL(0, b.usedMs(61 * 60000));     // an hour later: gone
+  // background stops 6 s before the limit, operations may use the reserve
+  enet::AirtimeBudget full;
+  for (int i = 0; i < 64 * 30; ++i) full.add(0, 22);  // 30 s
+  TEST_ASSERT_FALSE(full.allows(0, 22, false));
+  TEST_ASSERT_TRUE(full.allows(0, 22, true));
+  for (int i = 0; i < 64 * 6; ++i) full.add(0, 22);   // 36 s
+  TEST_ASSERT_FALSE(full.allows(0, 22, true));
+}
+
+void test_budget_refuses_background_jobs() {
+  FakeIo io;
+  enet::Server s(io);
+  s.setConfig(testanlageConfig());
+  for (int i = 0; i < 64 * 30; ++i) s.budget().add(0, 22);  // 30 s used: only operations
+  TEST_ASSERT_TRUE(s.queueProp(enet::JobKind::PROP_READ, 0x0005, 3, 0x4F, 0x10F, 1, nullptr, 0, 11));
+  s.tick(0);
+  TEST_ASSERT_EQUAL(0, io.tx.size());
+  TEST_ASSERT_EQUAL(1, io.props.size());
+  TEST_ASSERT_EQUAL_STRING("#11 0005 3/79@271 fehler rc-2 t1 ", io.props[0].c_str());
+  // switching still works (reserve)
+  const uint8_t on = 1;
+  s.queueSet(0x0004, 2, &on, 1, enet::Origin::HOST, 12);
+  s.tick(10);
+  TEST_ASSERT_EQUAL(1, io.tx.size());
+}
+
 // Response of an actuator 0.0.5 (under domain) to A_PropertyValue_Read
 static void feedPropResp(enet::Server& s, uint16_t src, uint8_t obj, uint8_t pid, uint16_t start, uint8_t count,
                          const char* valHex, uint32_t now) {
@@ -741,6 +777,8 @@ int main() {
   RUN_TEST(test_real_server_reported);
   RUN_TEST(test_busy_channel_keeps_try);
   RUN_TEST(test_slow_actuator);
+  RUN_TEST(test_airtime);
+  RUN_TEST(test_budget_refuses_background_jobs);
   RUN_TEST(test_quick_answer_stays_fast);
   RUN_TEST(test_prop_read_write);
   RUN_TEST(test_link_table);

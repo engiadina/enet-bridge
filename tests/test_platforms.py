@@ -232,3 +232,16 @@ async def test_update_install_silent_zwa2(hass: HomeAssistant, setup_integration
         with patch("custom_components.enet_bridge.hub.zwa2.is_ours", return_value=ours):
             await hub.update_firmware()
         assert flash.call_args.args[1] == package
+
+
+async def test_airtime_sensor(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    """Transmit time of the last hour in % of the hour (1 % allowed): 4.6 s → 0.128 %."""
+    from homeassistant.helpers import entity_registry as er
+    from homeassistant.helpers.entity_component import async_update_entity
+    from custom_components.enet_bridge.const import DOMAIN
+    entry = setup_integration
+    entity_id = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_sendezeit")
+    await async_update_entity(hass, entity_id)
+    state = hass.states.get(entity_id)
+    assert float(state.state) == pytest.approx(0.128, abs=0.001)
+    assert state.attributes["sendezeit_s"] == 4.6 and state.attributes["grenze_s"] == 36

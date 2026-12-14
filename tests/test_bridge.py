@@ -228,3 +228,11 @@ async def test_unplugged_while_writing(hass: HomeAssistant, bridge: Bridge, sim:
         await bridge.command("state")
     sim.unplugged = False
     await wait_for(hass, lambda: bridge.connected, "reconnected")
+
+
+async def test_request_budget_used_up(hass: HomeAssistant, bridge: Bridge, sim: BridgeSim) -> None:
+    """Firmware 0.8.43: the 1 % transmit time of the last hour is used up – readable message."""
+    sim.budget_used_up = True
+    with pytest.raises(BridgeError) as err:
+        await bridge.request("prop_read", ia="0.0.4", obj=3, pid=79, start=1, count=1)
+    assert err.value.err == "budget" and "1 %" in str(err.value)

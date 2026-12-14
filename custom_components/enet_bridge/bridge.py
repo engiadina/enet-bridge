@@ -212,7 +212,8 @@ class Bridge:
         finally:
             self._replies.pop(cid, None)
         if not reply.get("ok"):
-            raise BridgeError(reply.get("err", "error"), reply.get("msg", ""))
+            err = reply.get("err", "error")
+            raise BridgeError(err, tr("sendezeit_erschoepft") if err == "budget" else reply.get("msg", ""))
         return reply
 
     async def request(self, cmd: str, timeout: float = 10.0, **fields: Any) -> dict[str, Any]:
@@ -237,7 +238,9 @@ class Bridge:
             self._replies.pop(cid, None)
             self._results.pop(cid, None)
         if not result.get("ok"):
-            raise BridgeError(result.get("err", "error"), result.get("msg", ""), result.get("rc"))
+            err = result.get("err", "error")
+            raise BridgeError(err, tr("sendezeit_erschoepft") if err == "budget" else result.get("msg", ""),
+                              result.get("rc"))
         return result
 
     async def hello(self) -> dict[str, Any]:

@@ -326,8 +326,18 @@ void Server::sendJob(uint32_t now) {
       n = knxrf::buildServerGroupWrite(cfg_.serverSn, cur_.handle, cur_.value, cur_.len, 0, frame);
       break;
   }
+  // operations (switching, dimming, scene recall) may use the reserve; polls, settings and links may not
+  const bool operation = (cur_.kind == JobKind::GO_SET && cur_.origin != Origin::POLL) ||
+                         cur_.kind == JobKind::GROUP_WRITE;
+  if (n && !budget_.allows(now, n, operation)) {
+    finishJob(false, kRcBudget, nullptr, 0, now);
+    return;
+  }
   bool sent = n && io_.transmit(frame, n);
-  if (sent) sentAt_ = now;
+  if (sent) {
+    sentAt_ = now;
+    budget_.add(now, n);
+  }
   txPending_ = !sent && busyRetries_ < kBusyRetries;
   if (txPending_) ++busyRetries_;
   uint32_t ack = isSlow(cur_.ia) ? kSlowAckTimeoutMs : kAckTimeoutMs;
@@ -375,7 +385,7 @@ void Server::noteAnswer(uint16_t ia, uint32_t latency) {
 void Server::finishJob(bool ok, int rc, const uint8_t* val, size_t len, uint32_t now) {
   busy_ = false;
   // an answer (positive or negative), not a timeout: remember how fast the actuator is
-  if (rc != -1 && cur_.kind != JobKind::GROUP_WRITE && cur_.kind != JobKind::NP_WRITE)
+  if (rc >= 0 && cur_.kind != JobKind::GROUP_WRITE && cur_.kind != JobKind::NP_WRITE)
     noteAnswer(cur_.ia, now - sentAt_);
   if (cur_.kind != JobKind::GO_SET && cur_.kind != JobKind::GO_READ) {
     if (cur_.scene >= 0) return sceneStep(ok);
@@ -508,8 +518,10 @@ void Server::onFrame(const knxrf::Telegram& t, uint32_t now) {
     if (toServer && enabled_) {
       uint8_t frame[32];
       size_t n = knxrf::buildSumstatusInfo(cfg_.serverSn, sg.replyGA, 0xFF, sg.seq, 0, frame);
-      if (n) io_.transmit(frame, n);
-      e.answered = true;
+      if (n && budget_.allows(now, n, true) && io_.transmit(frame, n)) {
+        budget_.add(now, n);
+        e.answered = true;
+      }
       // Scene on press. 0.8.10 also recalled it on release (like the server) – reverted in 0.8.11: that made
       // lamps flicker, and a single release without a received press (second key touched while holding)
       // switched the wrong scene. The cause (lamp dimmed down on release) was old links in the actuator,
