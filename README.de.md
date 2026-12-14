@@ -218,10 +218,11 @@ nach einem Gerät im Lernmodus.
 4. Automationen auf die neuen Tasten-Ereignisse vorbereiten, aber **ausgeschaltet** lassen – sonst lösen sie
    doppelt aus.
 5. Alte Automationen aus, **eNet Server vom Strom**, dann an der Bridge **„Nur mithören“** ausschalten. Die
-   Bridge fragt jetzt alle Aktoren ab, wandelt die eNet-Szenen in Home-Assistant-Szenen um (*Einstellungen →
-   Automationen & Szenen → Szenen*) und beantwortet die Server-Tasten.
-6. Die alte eNet-Integration (falls vorhanden) entfernen und auf Wunsch die neuen Lampen-Entitäten auf die alten
-   Entitäts-IDs umbenennen, damit Dashboards und Automationen weiter passen.
+   Bridge fragt jetzt alle Aktoren ab und beantwortet die Server-Tasten. Die Szenen des eNet Servers bleiben
+   Szenen der Integration (*Einstellungen → Geräte & Dienste → eNet Bridge → eNet-Szenen*), siehe **Szenen** unten.
+6. Die alte eNet-Integration (falls vorhanden) entfernen und auf Wunsch die neuen Lampen- und Szenen-Entitäten auf
+   die alten Entity-IDs umbenennen, damit Dashboards und Automationen weiterlaufen. Wer eine Szene im Szenen-Editor
+   von Home Assistant bearbeiten möchte, legt sie dort einmal als Home-Assistant-Szene mit denselben Lampen an.
 7. Neue Automationen einschalten, jede Taste und jede Szene testen.
 
 Bis Schritt 6 geht es jederzeit zurück: Server wieder einschalten, „Nur mithören“ an.
@@ -261,6 +262,12 @@ kein eNet Server läuft; Home Assistant schaltet die Lampen in jedem Fall.
 **Szenen.** Ganz normal als Home-Assistant-Szenen anlegen und bearbeiten. eNet-Lampen einer Szene bekommen die
 Werte in den Aktoren gespeichert (die Aktoren starten dabei kurz neu – die Lampen flackern einmal). Einer
 Einzeltaste weist man eine Szene über ihre Aktions-Auswahl zu.
+
+Die Szenen aus einem eNet-Server-Export (und die mit `enet_bridge.szene_anlegen` angelegten) sind Szenen-Entitäten
+der Integration: Sie lassen sich aufrufen, aber nicht im Szenen-Editor bearbeiten. Automatisch in
+Home-Assistant-Szenen umgewandelt werden sie nicht: Dafür müsste die Integration in Ihre `scenes.yaml` schreiben, und
+eine Integration darf Ihre Konfigurationsdateien nicht verändern (Voraussetzung für HACS). Bis Version 0.18.0 hat die
+Integration sie umgewandelt; damals umgewandelte Szenen bleiben, wie sie sind.
 
 **Einlernen.** „+“ an der Integration → *Gerät hinzufügen* → Gerät in den Lernmodus versetzen (Mini-Aktoren:
 Taste am Gerät 4 s drücken). **Entfernen:** Gerät in Home Assistant löschen; es wird auf Werkszustand

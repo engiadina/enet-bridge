@@ -8,10 +8,9 @@ import pytest
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
-from homeassistant.util.yaml import dump, load_yaml
+from homeassistant.util.yaml import dump
 
 from custom_components.enet_bridge import ha_scenes as ha_scenes_module
-from custom_components.enet_bridge import scenes as scenes_module
 
 from .bridge_sim import BridgeSim
 from .conftest import wait_for, wait_synced
@@ -98,45 +97,7 @@ async def test_broken_scenes_yaml(hass: HomeAssistant, setup_integration, caplog
     assert "scenes.yaml not readable" in caplog.text
 
 
-async def test_convert_enet_scene_into_an_ha_scene(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
-    """An eNet scene (import or action szene_anlegen) becomes an HA scene with eNet part at the next sync."""
-    Path(hass.config.path("configuration.yaml")).write_text("scene: !include scenes.yaml\n")
-    assert await async_setup_component(hass, "homeassistant", {})
-    hub = setup_integration.runtime_data
-    kitchen = next(k for k in hub.channels_ if k.key == "0.0.4/1")
-    s = await hub.scenes.create("Room on", [kitchen])
-    sim.values[(kitchen.ia, kitchen.obj, 79, scenes_module.SCV_START + s.nr)] = "ff"  # value in the actuator
-    await hub.ha_scenes.convert()
-    assert s.art == "ha" and s.ha_id and s.values_ == {"0.0.4/1": 255}
-    written = load_yaml(hass.config.path("scenes.yaml"))
-    assert written[0]["name"] == "Room on" and written[0]["entities"] == {"light.kitchen": {"state": "on"}}
-    await wait_for(hass, lambda: hass.states.get("scene.room_on") is not None, "HA scene loaded")
 
-
-async def test_convert_waits_for_unreadable_values(hass: HomeAssistant, setup_integration, sim: BridgeSim,
-                                                   caplog: pytest.LogCaptureFixture) -> None:
-    hub = setup_integration.runtime_data
-    kitchen = next(k for k in hub.channels_ if k.key == "0.0.4/1")
-    s = await hub.scenes.create("Room on", [kitchen])
-    sim.nack["0.0.4"] = 1
-    await hub.ha_scenes.convert()
-    assert s.art != "ha" and "converting on next start" in caplog.text
-
-
-async def test_convert_bridge_scene(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
-    """A bridge scene of the eNet Server (single commands) becomes an HA scene; its keys call the HA scene."""
-    Path(hass.config.path("configuration.yaml")).write_text("scene: !include scenes.yaml\n")
-    assert await async_setup_component(hass, "homeassistant", {})
-    hub = setup_integration.runtime_data
-    kitchen = next(k for k in hub.channels_ if k.key == "0.0.4/1")
-    off = next(x["offset"] for x in kitchen.enet_device["kanaele"] if x["nr"] == 1)
-    esp = hub.installation.setdefault("esp", {})
-    esp["szenen"] = {"Lights on": [{"ia": "0.0.4", "handle": off + 2, "wert": "01"}],
-                     "Recall": [{"ia": "0.0.0", "handle": 300, "wert": "05"}]}  # recalls an eNet scene: stays
-    await hub.ha_scenes.convert()
-    assert set(esp["szenen"]) == {"Recall"}
-    written = load_yaml(hass.config.path("scenes.yaml"))
-    assert written[0]["name"] == "Lights on" and written[0]["entities"] == {"light.kitchen": {"state": "on"}}
 
 
 async def test_server_key_calls_the_rest_of_the_scene(hass: HomeAssistant, ha_scenes_ready, sim: BridgeSim,

@@ -561,14 +561,6 @@
         }
       }
     },
-    "szenen_mithoeren": {
-      "title": "eNet: scener konverteres etter lyttemodus",
-      "description": "Disse eNet-scenene kan ikke redigeres ennå: {szenen}. For å gjøre dem om til Home Assistant-scener må sceneverdiene leses fra aktuatorene, og broen sender ingenting mens «Bare lytte» er på. Slå av den ekte eNet Server, og slå deretter av «Bare lytte» på broen; scenene konverteres automatisk."
-    },
-    "szenen_nicht_umgewandelt": {
-      "title": "eNet: scener ikke konvertert ennå",
-      "description": "Disse eNet-scenene er ikke Home Assistant-scener ennå fordi ikke alle sceneverdier kunne leses fra aktuatorene: {szenen}. Konverteringen prøves på nytt ved hver oppstart."
-    },
     "szenen_links_fehlen": {
       "title": "eNet: scenekoblinger mangler",
       "fix_flow": {

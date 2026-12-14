@@ -561,14 +561,6 @@
         }
       }
     },
-    "szenen_mithoeren": {
-      "title": "eNet: scènes worden na de meeluistermodus omgezet",
-      "description": "Deze eNet-scènes kunnen nog niet worden bewerkt: {szenen}. Om ze in Home Assistant-scènes om te zetten, moeten de scènewaarden uit de actoren worden gelezen, en de bridge verzendt niets zolang \"Alleen meeluisteren\" aan staat. Schakel de echte eNet Server uit en zet daarna \"Alleen meeluisteren\" op de bridge uit; de scènes worden automatisch omgezet."
-    },
-    "szenen_nicht_umgewandelt": {
-      "title": "eNet: scènes nog niet omgezet",
-      "description": "Deze eNet-scènes zijn nog geen Home Assistant-scènes, omdat niet alle scènewaarden uit de actoren konden worden gelezen: {szenen}. Het omzetten wordt bij elke start opnieuw geprobeerd."
-    },
     "szenen_links_fehlen": {
       "title": "eNet: scènekoppelingen ontbreken",
       "fix_flow": {

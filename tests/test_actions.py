@@ -128,3 +128,23 @@ async def test_delete_device_refusals(hass: HomeAssistant, setup_integration) ->
     hub.bridge.connected = True
     orphan = reg.async_get_or_create(config_entry_id=entry.entry_id, identifiers={(DOMAIN, "000a0000dead")})
     assert await async_remove_config_entry_device(hass, entry, orphan)
+
+
+@pytest.mark.parametrize(("service", "data"), [
+    ("release", {}), ("reconnect", {}), ("geraet_einlernen", {}), ("geraet_entfernen", {"device_id": "x"}),
+    ("sender_programmieren", {"device_id": "x"}), ("szene_anlegen", {"name": "x", "entity_id": ["light.x"]}),
+    ("szene_loeschen", {"entity_id": "scene.x"})])
+async def test_changing_actions_need_an_admin(hass: HomeAssistant, setup_integration, hass_read_only_user,
+                                              service: str, data: dict) -> None:
+    """A non-admin account must not reset, pair or reprogram devices or take the serial port (HACS review)."""
+    from homeassistant.core import Context
+    from homeassistant.exceptions import Unauthorized
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(DOMAIN, service, data, blocking=True,
+                                       context=Context(user_id=hass_read_only_user.id))
+
+
+async def test_reading_links_open_to_everybody(hass: HomeAssistant, setup_integration, hass_read_only_user) -> None:
+    from homeassistant.core import Context
+    await hass.services.async_call(DOMAIN, "verknuepfungen_lesen", {}, blocking=True,
+                                   context=Context(user_id=hass_read_only_user.id))

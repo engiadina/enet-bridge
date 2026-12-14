@@ -16,6 +16,7 @@ from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady, Home
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 
 from . import pair, ha_rocker, sender
@@ -68,20 +69,18 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         for e in _loaded():
             e.runtime_data.bridge.reconnect()
 
-    hass.services.async_register(DOMAIN, "release", _release)
-    hass.services.async_register(DOMAIN, "reconnect", _reconnect)
-    hass.services.async_register(DOMAIN, "geraet_einlernen", functools.partial(_pair, hass),
-                                 schema=SCHEMA_PAIR)
-    hass.services.async_register(DOMAIN, "geraet_entfernen", functools.partial(_remove, hass),
-                                 schema=SCHEMA_REMOVE)
-    hass.services.async_register(DOMAIN, "sender_programmieren", functools.partial(_program_sender, hass),
-                                 schema=SCHEMA_REMOVE)
+    # actions that change devices or the serial port: administrators only (a non-admin account must not reset or
+    # reprogram devices in the wall); reading the links stays open to everybody
+    admin = functools.partial(async_register_admin_service, hass, DOMAIN)
+    admin("release", _release)
+    admin("reconnect", _reconnect)
+    admin("geraet_einlernen", functools.partial(_pair, hass), schema=SCHEMA_PAIR)
+    admin("geraet_entfernen", functools.partial(_remove, hass), schema=SCHEMA_REMOVE)
+    admin("sender_programmieren", functools.partial(_program_sender, hass), schema=SCHEMA_REMOVE)
+    admin("szene_anlegen", functools.partial(_scene_create, hass), schema=SCHEMA_SCENE_CREATE)
+    admin("szene_loeschen", functools.partial(_scene_delete, hass), schema=SCHEMA_SCENE_DELETE)
     hass.services.async_register(DOMAIN, "verknuepfungen_lesen", functools.partial(_read_links, hass),
                                  schema=SCHEMA_LINKS, supports_response=SupportsResponse.OPTIONAL)
-    hass.services.async_register(DOMAIN, "szene_anlegen", functools.partial(_scene_create, hass),
-                                 schema=SCHEMA_SCENE_CREATE)
-    hass.services.async_register(DOMAIN, "szene_loeschen", functools.partial(_scene_delete, hass),
-                                 schema=SCHEMA_SCENE_DELETE)
     return True
 
 

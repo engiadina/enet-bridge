@@ -17,6 +17,7 @@ from .bridge_sim import BridgeSim
 from .conftest import wait_synced
 
 SN = "000a00000007"
+MUDT = ("0.0.7", 3, 79, 280)  # travel time in the simulated actuator (2 bytes, seconds)
 
 
 class Clock:
@@ -47,6 +48,7 @@ def _travel_writes(sim: BridgeSim, start: int) -> list[str]:
 async def test_measure_venetian_blind(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
     entry = setup_integration
     clock = Clock()
+    sim.values[MUDT] = "0078"  # 120 s before the measurement
     writes = len(sim.sent("prop_write"))
     # only the measuring logic's clock (cal_module.time is the time module itself: patching its monotonic would
     # freeze the event loop as well)
@@ -73,15 +75,56 @@ async def test_cancel_writes_the_old_time_back(hass: HomeAssistant, setup_integr
     entry = setup_integration
     hub = entry.runtime_data
     blind = next(k for k in hub.blinds if k.ia == "0.0.7")
-    c = cal_module.calibration(hub, blind)
-    c.old = None
+    sim.values[MUDT] = "005a"  # 90 s in the actuator
     await _press(hass, entry, sim, "einmessen_start", reload=True)
-    hub.calibrations[blind.key].old = 90
+    assert hub.installation[cal_module.STORE][blind.key] == 90  # stored with the installation
     writes = len(sim.sent("prop_write"))
     await _press(hass, entry, sim, "einmessen_abbrechen", reload=True)
     assert sim.sent("cover")[-1]["action"] == "stop"
     assert "005a" in _travel_writes(sim, writes)  # 90 s back
     assert not hub.calibrations[blind.key].running
+    assert blind.key not in entry.runtime_data.installation[cal_module.STORE]  # hub renewed by the reload
+
+
+async def test_no_start_without_the_current_travel_time(hass: HomeAssistant, setup_integration,
+                                                        sim: BridgeSim) -> None:
+    """HACS review: without the current travel time the measurement must not start (it would stay at 600 s)."""
+    hub = setup_integration.runtime_data
+    blind = next(k for k in hub.blinds if k.ia == "0.0.7")
+    sim.values[MUDT] = "0000"
+    writes = len(sim.sent("prop_write"))
+    with pytest.raises(cal_module.BridgeError, match="not readable"):
+        await cal_module.calibration(hub, blind).start()
+    assert "0258" not in _travel_writes(sim, writes) and not sim.sent("cover")
+    assert blind.key not in hub.installation.get(cal_module.STORE, {})
+
+
+async def test_interrupted_measurement_restored_at_start(hass: HomeAssistant, setup_integration,
+                                                         sim: BridgeSim) -> None:
+    """Home Assistant restarted in the middle of a measurement: the stored travel time goes back at the next start."""
+    hub = setup_integration.runtime_data
+    blind = next(k for k in hub.blinds if k.ia == "0.0.7")
+    hub.installation[cal_module.STORE] = {blind.key: 75, "0.0.99/1": 30}  # second: blind no longer there
+    hub.calibrations.clear()
+    writes = len(sim.sent("prop_write"))
+    await cal_module.restore_interrupted(hub)
+    assert "004b" in _travel_writes(sim, writes)  # 75 s
+    assert hub.installation[cal_module.STORE] == {}
+
+
+async def test_finish_failure_restores(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    hub = setup_integration.runtime_data
+    blind = next(k for k in hub.blinds if k.ia == "0.0.7")
+    sim.values[MUDT] = "005a"
+    c = cal_module.calibration(hub, blind)
+    c._switch_page = lambda text: None  # no page-switch reload in this test
+    await c.start()
+    c.step, c.down = cal_module.DOWN, 40.0
+    with patch.object(c, "_write", side_effect=[cal_module.BridgeError("timeout", "x"), None]) as write:
+        with pytest.raises(cal_module.BridgeError):
+            await c._finish(None)
+    assert write.call_args_list[-1].args == ("MUDT", 90)  # restored after the failed write
+    assert blind.key not in hub.installation[cal_module.STORE] and not c.running
 
 
 async def test_errors(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
