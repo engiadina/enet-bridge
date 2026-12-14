@@ -268,15 +268,18 @@ class AddDevice(ConfigSubentryFlow):
         self._device: dict[str, Any] | None = None
         self._errors: str | None = None
         self._reloaded = False
+        self._found: dict[str, Any] | None = None
+        self._known: set[str] = set()
 
     @callback
     def async_remove(self) -> None:
         """Dialog closed while pairing ran: the device may already be stored in the installation (pairing saves it
         before writing its settings) – stop the job and reload, otherwise its HA devices only appear after a manual
         reload (office 2026-12-14, slow DIN-rail dimmer)."""
-        if self._job is None or self._reloaded:
+        if (self._job is None and self._found is None) or self._reloaded:
             return
-        self._job.cancel()
+        if self._job is not None:
+            self._job.cancel()
         self.hass.config_entries.async_schedule_reload(self._get_entry().entry_id)
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
@@ -288,22 +291,42 @@ class AddDevice(ConfigSubentryFlow):
         schema = vol.Schema({vol.Optional("name"): str, vol.Optional("raum"): AreaSelector()})
         return self.async_show_form(step_id="user", data_schema=schema)
 
-    async def _pair(self) -> None:
+    async def _search(self) -> None:
+        """Search for the device in learning mode and take it over (first part of pairing)."""
+        hub = self._get_entry().runtime_data
+        self._known = {x["sn"] for x in hub.installation["geraete"]}
+        try:
+            self._found = await pair.pair(hub, self._input.get("name") or None)
+        except BridgeError as err:
+            self._errors = str(err)
+
+    async def _finish(self) -> None:
+        """Settings, scenes, room (second part): own progress text, the device was already found."""
         hub = self._get_entry().runtime_data
         room = None
         if area_id := self._input.get("raum"):
             area = ar.async_get(self.hass).async_get_area(area_id)
             room = area.name if area else None
         try:
-            self._device = await pair.add(hub, self._input.get("name") or None, room)
+            self._device = await pair.finish(hub, self._found, self._known, room)
         except BridgeError as err:
             self._errors = str(err)
 
     async def async_step_suchen(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         if self._job is None:
-            self._job = self.hass.async_create_task(self._pair(), "enet Gerät hinzufügen")
+            self._job = self.hass.async_create_task(self._search(), "enet Gerät suchen")
         if not self._job.done():
             return self.async_show_progress(step_id="suchen", progress_action="suchen", progress_task=self._job)
+        if self._found is None:
+            return self.async_show_progress_done(next_step_id="fertig")
+        self._job = None
+        return self.async_show_progress_done(next_step_id="lesen")
+
+    async def async_step_lesen(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        if self._job is None:
+            self._job = self.hass.async_create_task(self._finish(), "enet Gerät einrichten")
+        if not self._job.done():
+            return self.async_show_progress(step_id="lesen", progress_action="lesen", progress_task=self._job)
         return self.async_show_progress_done(next_step_id="fertig")
 
     async def async_step_fertig(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:

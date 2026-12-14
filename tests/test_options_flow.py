@@ -63,15 +63,16 @@ def entry(hass: HomeAssistant, no_reload: None) -> MockConfigEntry:
 
 async def _finish_progress(hass: HomeAssistant, flow_mgr, result: dict) -> dict:
     """Progress step: HA moves on by itself once the task is done (immediately with the mocks)."""
-    while result["type"] is FlowResultType.SHOW_PROGRESS:
+    while result["type"] in (FlowResultType.SHOW_PROGRESS, FlowResultType.SHOW_PROGRESS_DONE):
         await hass.async_block_till_done()
-        result = await flow_mgr.async_configure(result["flow_id"])
-    if result["type"] is FlowResultType.SHOW_PROGRESS_DONE:
         result = await flow_mgr.async_configure(result["flow_id"])
     return result
 
 
 # --- "+ Add device" -----------------------------------------------------------------------------------------------
+
+FOUND = {"name": "Lamp", "ia": "0.0.12", "typ": "FM_DA", "sn": "000a00000012"}
+PAIR = "custom_components.enet_bridge.config_flow.pair."
 
 async def _add_device(hass: HomeAssistant, entry: MockConfigEntry, user_input: dict) -> dict:
     flows = hass.config_entries.subentries
@@ -84,9 +85,11 @@ async def _add_device(hass: HomeAssistant, entry: MockConfigEntry, user_input: d
 async def test_add_device(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     area = ar.async_get(hass).async_create("Kitchen area")
     new = {"name": "Lamp", "ia": "0.0.12", "typ": "FM_DA"}
-    with patch("custom_components.enet_bridge.config_flow.pair.add", AsyncMock(return_value=new)) as add:
+    with patch(PAIR + "pair", AsyncMock(return_value=FOUND)) as search, \
+            patch(PAIR + "finish", AsyncMock(return_value=new)) as finish:
         result = await _add_device(hass, entry, {"name": "Lamp", "raum": area.id})
-    add.assert_awaited_once_with(entry.runtime_data, "Lamp", "Kitchen area")
+    search.assert_awaited_once_with(entry.runtime_data, "Lamp")
+    finish.assert_awaited_once_with(entry.runtime_data, FOUND, {"0a1b2c3d4e5f", "1a2b3c4d5e6f"}, "Kitchen area")
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "eingelernt"
     assert result["description_placeholders"] == {"name": "Lamp", "ia": "0.0.12", "typ": "FM_DA"}
@@ -94,16 +97,19 @@ async def test_add_device(hass: HomeAssistant, entry: MockConfigEntry) -> None:
 
 async def test_add_device_without_name_and_area(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     new = {"name": "FM_DA 0.0.12", "ia": "0.0.12", "typ": "FM_DA"}
-    with patch("custom_components.enet_bridge.config_flow.pair.add", AsyncMock(return_value=new)) as add:
+    with patch(PAIR + "pair", AsyncMock(return_value=FOUND)) as search, \
+            patch(PAIR + "finish", AsyncMock(return_value=new)) as finish:
         result = await _add_device(hass, entry, {"raum": "no-such-area"})
-    add.assert_awaited_once_with(entry.runtime_data, None, None)
+    search.assert_awaited_once_with(entry.runtime_data, None)
+    assert finish.await_args.args[3] is None
     assert result["reason"] == "eingelernt"
 
 
 async def test_add_device_fails(hass: HomeAssistant, entry: MockConfigEntry) -> None:
-    with patch("custom_components.enet_bridge.config_flow.pair.add",
-               AsyncMock(side_effect=BridgeError("timeout", "no device in learning mode"))):
+    with patch(PAIR + "pair", AsyncMock(side_effect=BridgeError("timeout", "no device in learning mode"))), \
+            patch(PAIR + "finish", AsyncMock()) as finish:
         result = await _add_device(hass, entry, {})
+    finish.assert_not_awaited()
     assert result["reason"] == "fehlgeschlagen"
     assert "no device in learning mode" in result["description_placeholders"]["fehler"]
 
@@ -325,20 +331,26 @@ async def _progress_then_done(hass: HomeAssistant, flows, result: dict, gate: as
 
 
 async def test_progress_add_device(hass: HomeAssistant, entry: MockConfigEntry) -> None:
-    gate, add = _waiting({"name": "Lamp", "ia": "0.0.12", "typ": "FM_DA"})
+    """Two progress texts: searching, then (device found) reading its parameters."""
+    gate_search, search = _waiting(FOUND)
+    gate_finish, finish = _waiting(FOUND)
     flows = hass.config_entries.subentries
-    with patch("custom_components.enet_bridge.config_flow.pair.add", add):
+    with patch(PAIR + "pair", search), patch(PAIR + "finish", finish):
         result = await flows.async_init((entry.entry_id, "geraet"), context={"source": "user"})
         result = await flows.async_configure(result["flow_id"], {})
-        result = await _progress_then_done(hass, flows, result, gate, "suchen")
+        assert result["progress_action"] == "suchen"
+        gate_search.set()
+        await hass.async_block_till_done()
+        result = await flows.async_configure(result["flow_id"])  # HA has moved on to the second part
+        result = await _progress_then_done(hass, flows, result, gate_finish, "lesen")
     assert result["reason"] == "eingelernt"
 
 
 async def test_add_device_closed_while_pairing(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     """Closing the dialog while pairing runs stops the job and reloads: the device may already be stored."""
-    gate, add = _waiting({"name": "Lamp", "ia": "0.0.12", "typ": "FM_DA"})
+    gate, search = _waiting(FOUND)
     flows = hass.config_entries.subentries
-    with patch("custom_components.enet_bridge.config_flow.pair.add", add), \
+    with patch(PAIR + "pair", search), \
             patch.object(hass.config_entries, "async_schedule_reload") as reload:
         result = await flows.async_init((entry.entry_id, "geraet"), context={"source": "user"})
         result = await flows.async_configure(result["flow_id"], {})
@@ -347,6 +359,22 @@ async def test_add_device_closed_while_pairing(hass: HomeAssistant, entry: MockC
         await hass.async_block_till_done()
     reload.assert_called_once_with(entry.entry_id)
     assert not gate.is_set()
+
+
+async def test_add_device_closed_while_reading(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    gate, finish = _waiting(FOUND)
+    flows = hass.config_entries.subentries
+    with patch(PAIR + "pair", AsyncMock(return_value=FOUND)), patch(PAIR + "finish", finish), \
+            patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        result = await flows.async_init((entry.entry_id, "geraet"), context={"source": "user"})
+        result = await flows.async_configure(result["flow_id"], {})
+        for _ in range(5):  # the search finishes at once; not block_till_done: the second part keeps waiting
+            await asyncio.sleep(0)
+        while result.get("progress_action") != "lesen":
+            result = await flows.async_configure(result["flow_id"])
+        flows.async_abort(result["flow_id"])
+        await hass.async_block_till_done()
+    reload.assert_called_once_with(entry.entry_id)
 
 
 async def test_add_device_closed_before_search(hass: HomeAssistant, entry: MockConfigEntry) -> None:

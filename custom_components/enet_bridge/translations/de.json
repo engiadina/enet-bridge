@@ -405,7 +405,8 @@
         }
       },
       "progress": {
-        "suchen": "Suche läuft – Gerät jetzt in den Lernmodus versetzen. Einlernen und Programmieren dauern bis zu 2 Minuten."
+        "suchen": "Suche läuft – Gerät jetzt in den Lernmodus versetzen. Einlernen und Programmieren dauern bis zu 2 Minuten.",
+        "lesen": "Gerät gefunden – Geräteparameter werden gelesen, bitte warten. Bei Reiheneinbaugeräten dauert das etwa 2 Minuten."
       },
       "abort": {
         "eingelernt": "{name} ({typ}) als {ia} eingelernt.",

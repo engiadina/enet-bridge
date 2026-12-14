@@ -405,7 +405,8 @@
         }
       },
       "progress": {
-        "suchen": "Zoeken – zet het apparaat nu in de leermodus. Inleren en programmeren duren tot 2 minuten."
+        "suchen": "Zoeken – zet het apparaat nu in de leermodus. Inleren en programmeren duren tot 2 minuten.",
+        "lesen": "Apparaat gevonden – apparaatparameters worden gelezen, even geduld. Bij DIN-railapparaten duurt dit ongeveer 2 minuten."
       },
       "abort": {
         "eingelernt": "{name} ({typ}) ingeleerd als {ia}.",
