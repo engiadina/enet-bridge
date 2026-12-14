@@ -334,6 +334,29 @@ async def test_progress_add_device(hass: HomeAssistant, entry: MockConfigEntry) 
     assert result["reason"] == "eingelernt"
 
 
+async def test_add_device_closed_while_pairing(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Closing the dialog while pairing runs stops the job and reloads: the device may already be stored."""
+    gate, add = _waiting({"name": "Lamp", "ia": "0.0.12", "typ": "FM_DA"})
+    flows = hass.config_entries.subentries
+    with patch("custom_components.enet_bridge.config_flow.pair.add", add), \
+            patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        result = await flows.async_init((entry.entry_id, "geraet"), context={"source": "user"})
+        result = await flows.async_configure(result["flow_id"], {})
+        assert result["type"] is FlowResultType.SHOW_PROGRESS
+        flows.async_abort(result["flow_id"])
+        await hass.async_block_till_done()
+    reload.assert_called_once_with(entry.entry_id)
+    assert not gate.is_set()
+
+
+async def test_add_device_closed_before_search(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    flows = hass.config_entries.subentries
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        result = await flows.async_init((entry.entry_id, "geraet"), context={"source": "user"})
+        flows.async_abort(result["flow_id"])
+    reload.assert_not_called()
+
+
 async def test_progress_remove(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     gate, remove = _waiting({"offen": []})
     flows = hass.config_entries.options

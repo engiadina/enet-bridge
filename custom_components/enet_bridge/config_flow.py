@@ -267,6 +267,17 @@ class AddDevice(ConfigSubentryFlow):
         self._job: asyncio.Task | None = None
         self._device: dict[str, Any] | None = None
         self._errors: str | None = None
+        self._reloaded = False
+
+    @callback
+    def async_remove(self) -> None:
+        """Dialog closed while pairing ran: the device may already be stored in the installation (pairing saves it
+        before writing its settings) – stop the job and reload, otherwise its HA devices only appear after a manual
+        reload (office 2026-12-14, slow DIN-rail dimmer)."""
+        if self._job is None or self._reloaded:
+            return
+        self._job.cancel()
+        self.hass.config_entries.async_schedule_reload(self._get_entry().entry_id)
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         if self._get_entry().state is not ConfigEntryState.LOADED:
@@ -296,6 +307,7 @@ class AddDevice(ConfigSubentryFlow):
         return self.async_show_progress_done(next_step_id="fertig")
 
     async def async_step_fertig(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        self._reloaded = True
         self.hass.config_entries.async_schedule_reload(self._get_entry().entry_id)
         if self._device is None:
             return self.async_abort(reason="fehlgeschlagen",
