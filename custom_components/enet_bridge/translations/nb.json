@@ -214,6 +214,9 @@
       "frequenzkorrektur": {
         "name": "Frekvenskorrigering"
       },
+      "sendezeit": {
+        "name": "Radiosendetid (siste time)"
+      },
       "programmierung": {
         "name": "Programmering",
         "state": {

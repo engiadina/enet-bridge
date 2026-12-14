@@ -2,6 +2,7 @@
 are missing in the actuators (e.g. after a factory reset) and their repair, link tables read once per actuator."""
 from __future__ import annotations
 
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
@@ -170,3 +171,38 @@ async def test_scene_links_assessed_with_the_hubs_scenes(hass: HomeAssistant, se
     assert kinds[mine.ga] == ("szene", "Kitchen scene", None)
     assert kinds[other.ga] == ("alt", "Dimmer scene", "szene_ohne_kanal")
     assert len(g["links"]["auffaellig"]) == 1
+
+
+async def test_background_reads_give_way_to_operations(hass: HomeAssistant, setup_integration) -> None:
+    """Link checks pause after a switch command (slow DIN-rail actuators: one read takes 2–3 s)."""
+    import time
+    from custom_components.enet_bridge import check as check_mod
+    hub = setup_integration.runtime_data
+    await hub.bridge.request("switch", ia="0.0.4", ch=1, on=True)
+    assert time.monotonic() - hub.bridge.last_operation < 1
+    hub.bridge.last_operation = time.monotonic() - check_mod.QUIET_AFTER_OPERATION_S + 0.5
+    start = time.monotonic()
+    await hub.check._await_sender()
+    assert time.monotonic() - start >= 0.4
+    start = time.monotonic()
+    await hub.check._await_sender()  # quiet period over: no wait
+    assert time.monotonic() - start < 0.2
+
+
+async def test_background_check_skips_slow_devices(hass: HomeAssistant, setup_integration, sim: BridgeSim,
+                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    from custom_components.enet_bridge import check as check_mod
+    hub = setup_integration.runtime_data
+    for g in hub.installation["geraete"]:
+        g.pop("links", None)
+    monkeypatch.setattr(check_mod, "SLOW_ENTRY_S", -1)
+    k = next(k for k in hub.channels_ if k.ia == "0.0.4")
+    sim.links[(k.ia, k.obj)] = {1: ["01" + k.enet_device["sn"] + "0001" + "0001"]}
+    sim.commands.clear()  # reads of the start-up checks
+    await hub.check.check_links_tables()
+    slow = [g for g in hub.installation["geraete"] if g.get("langsam")]
+    assert slow and all("links" not in g for g in slow)  # stopped after the first entry, not checked
+    reads = {g["ia"]: len([c for c in sim.sent("fp_read") if c["ia"] == g["ia"]]) for g in slow}
+    assert set(reads.values()) == {1}
+    await hub.check.check_links_tables()  # slow devices are not read again
+    assert all(len([c for c in sim.sent("fp_read") if c["ia"] == ia]) == 1 for ia in reads)

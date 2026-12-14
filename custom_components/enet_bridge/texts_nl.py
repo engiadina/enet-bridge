@@ -170,6 +170,7 @@ TEXTS_NL: dict[str, str] = {
     "mithoeren_sendet_nicht": "“Alleen meeluisteren” staat aan – de bridge verzendt niet",
     "keine_antwort_auf": "geen antwoord op {cmd}",
     "kein_ergebnis": "geen resultaat voor {cmd}",
+    "sendezeit_erschoepft": "zendtijd van het afgelopen uur opgebruikt (1 % toegestaan) – later opnieuw proberen",
     "config_unbestaetigt": "Configuratie niet bevestigd",
     "keine_szenennummer": "geen vrij scènenummer meer in deze actoren",
     "szenenspeicher_voll": "geen vrij scènenummer meer (scènegeheugen van de actoren vol)",

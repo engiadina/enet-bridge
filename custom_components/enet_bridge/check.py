@@ -40,6 +40,12 @@ _LOGGER = logging.getLogger(__name__)
 
 MAX_LINKS = 24  # maximum entries read per GO (end of table = nack rc 255)
 LOAD_WINDOW_S = 30  # status request of the bridge comes 8 s after the command; later replies are not related
+QUIET_AFTER_OPERATION_S = 10  # background reads pause this long after a switch/dim/cover command
+SLOW_ENTRY_S = 1.0  # one link entry taking this long: slow device (Mini actuators: 50–100 ms)
+
+
+class SlowDevice(Exception):
+    """Reading link tables was stopped: the device answers too slowly for a background check."""
 
 
 class Check:
@@ -127,10 +133,11 @@ class Check:
             self._done(k)
 
     async def _await_sender(self) -> None:
-        """The checks only read and are not in a hurry: pause while a transmitter is being programmed. The bridge
-        processes requests one after another – otherwise slow actuators (up to 3 s per link entry) delayed every
-        command to the transmitter (programming right after HA start took minutes)."""
-        while self.hub.senders_active:
+        """The checks only read and are not in a hurry: pause while a transmitter is being programmed and for
+        QUIET_AFTER_OPERATION_S after a switch/dim/cover command. The bridge processes requests one after another –
+        otherwise slow actuators (up to 3 s per link entry; DIN-rail behind a receiver module) delayed every
+        command (programming right after HA start took minutes, switching 5–6 s during a check)."""
+        while self.hub.senders_active or time.monotonic() - self.hub.bridge.last_operation < QUIET_AFTER_OPERATION_S:
             await asyncio.sleep(1)
 
     async def _links(self, k: Channel, go: int) -> set[int] | None:
@@ -274,16 +281,24 @@ class Check:
         return errors
 
     # --- Link tables (links) -------------------------------------------
-    async def read_table(self, k: Channel) -> list[lt.Link]:
-        """Entire link table of a channel; BridgeError if it cannot be read completely."""
+    async def read_table(self, k: Channel, slow_stop: dict | None = None) -> list[lt.Link]:
+        """Entire link table of a channel; BridgeError if it cannot be read completely. slow_stop (the device):
+        stop with SlowDevice as soon as one entry takes SLOW_ENTRY_S or longer and note the device as slow –
+        background checks skip such devices (DIN-rail actuators behind a receiver module: 2–3 s per entry, a
+        complete check takes about 10 minutes and delays every other command)."""
         links: list[lt.Link] = []
         for go in range(1, lt.MAX_GO + 1):
             for idx in range(lt.MAX_ENTRIES):
                 for attempt in range(3):
                     await self._await_sender()
+                    started = time.monotonic()
                     try:
                         r = await self.hub.bridge.request("fp_read", ia=k.ia, obj=k.obj, pid=PID_LINKS,
                                                           data=f"0000{go:02x}{idx:02x}")
+                        if slow_stop is not None and time.monotonic() - started >= SLOW_ENTRY_S:
+                            slow_stop["langsam"] = True
+                            await self.hub.save_installation()
+                            raise SlowDevice(slow_stop["name"])
                         break
                     except BridgeError as err:
                         if err.err == "nack":  # rc 255 = end of list; at entry 0: no more GOs
@@ -301,13 +316,13 @@ class Check:
                     links.append(link)
         return links
 
-    async def read_device_links(self, g: dict) -> dict[int, list[dict]]:
+    async def read_device_links(self, g: dict, background: bool = False) -> dict[int, list[dict]]:
         """Read and evaluate all channels of an actuator, store the result (suspicious entries) in the installation
-        and report it as a repair. Channel → evaluated entries."""
+        and report it as a repair. Channel → evaluated entries. background: stop with SlowDevice on a slow device."""
         outcome: dict[int, list[dict]] = {}
         for k in [k for k in self.hub.channels_ if k.enet_device is g]:
             outcome[k.nr] = lt.evaluate_table(self.hub.installation, self.hub.scenes.scenes, k.key,
-                                                 await self.read_table(k))
+                                                 await self.read_table(k, g if background else None))
         keep = set(g.get("links_behalten", []))
         g["links"] = {"geprueft": dt_util.now().isoformat(timespec="seconds"),
                       "auffaellig": [{"ch": ch, **e} for ch, ee in outcome.items() for e in ee
@@ -336,8 +351,12 @@ class Check:
             if g.get("links", {}).get("geprueft"):
                 self._report_links(g)
                 continue
+            if g.get("langsam") or self.hub.din_rail(g):
+                continue  # only on request ("Read links"): a complete read takes minutes and blocks all commands
             try:
-                await self.read_device_links(g)
+                await self.read_device_links(g, background=True)
+            except SlowDevice:
+                _LOGGER.info("%s: answers slowly, link table only checked on request", g["name"])
             except BridgeError as err:
                 _LOGGER.info("%s: link table not checked (%s), next start again", g["name"], err)
 

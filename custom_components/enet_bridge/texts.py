@@ -288,6 +288,8 @@ TEXTS: dict[str, tuple[str, str]] = {
                                "“Listen only” is on – the bridge does not transmit"),
     "keine_antwort_auf": ("keine Antwort auf {cmd}", "no answer to {cmd}"),
     "kein_ergebnis": ("kein Ergebnis für {cmd}", "no result for {cmd}"),
+    "sendezeit_erschoepft": ("Funk-Sendezeit der letzten Stunde aufgebraucht (1 % erlaubt) – später erneut versuchen",
+                             "radio transmit time of the last hour used up (1 % allowed) – try again later"),
     "config_unbestaetigt": ("Konfiguration nicht bestätigt", "Configuration not confirmed"),
     "keine_szenennummer": ("keine freie Szenennummer mehr in diesen Aktoren", "no free scene number left in these actuators"),
     "szenenspeicher_voll": ("keine freie Szenennummer mehr (Szenenspeicher der Aktoren voll)",

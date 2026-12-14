@@ -160,6 +160,45 @@ async def test_dimmer_channels_keep_their_objects(hass: HomeAssistant, setup_int
     assert _own_objects(g) == [catalogue[k["nr"]] for k in g["kanaele"]] and len(g["kanaele"]) == 4
 
 
+SJA1 = "ffff52120245"  # blind control button 5491 (System 2000 insert)
+
+
+async def test_frame_preparation_rejected(hass: HomeAssistant, setup_integration, sim: BridgeSim,
+                                          caplog: pytest.LogCaptureFixture) -> None:
+    """The 5491 (firmware 4.0.3) rejects obj 4 PID 0x3A: settings and travel time are written anyway (office
+    2026-12-14; before, the whole parameter frame was aborted)."""
+    hub = setup_integration.runtime_data
+    sim.nack_props.add((4, 0x3A))
+    sim.devices.append(Device(NEW_SN, SJA1))
+    g = await pair.add(hub, "Blind button")
+    assert g["typ"] == "DVT_SJA1"
+    assert (g["ia"], 3, 79, 280) in sim.values  # travel time (MUDT)
+    assert (g["ia"], 4, 0x41, 1) in sim.values  # the steps after the rejected one
+    assert "travel time channel 1 not written" not in caplog.text and "obj 4" not in caplog.text
+    assert not [c for c in sim.sent("prop_write") if c["ia"] == g["ia"] and c["pid"] == 0x3A]  # no repeater mode
+
+
+async def test_frame_keeps_the_device_properties(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    """The parameter frame writes repeater mode, manual commissioning and acknowledgement timeout with their
+    current setting, not with the factory values (a changed setting switched the repeater off again)."""
+    hub = setup_integration.runtime_data
+    g = _device(hub, "000a00000004")  # DVT_SA1M
+    props = {x["id"]: pair.Param(x) for x in hub.definitions["DVT_SA1M"]["geraet"]}
+    hub.params.values_[g["sn"]] = {props["REPEATER_MODE_ENABLE"].key: "01", props["SUMSTATE_MAX_TIMEOUT"].key: "05"}
+    await hub.params.write_raw(g["ia"], hub.device_obj(g), 3, 2, b"\x01")
+    written = {c["pid"]: c["data"] for c in sim.sent("prop_write") if c["ia"] == g["ia"] and c["pid"] in (0x3A, 0x41, 0x42)}
+    assert written == {0x3A: "01", 0x41: "01", 0x42: "05"}
+
+
+
+
+async def test_frame_preparation_other_errors_abort(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    hub = setup_integration.runtime_data
+    sim.silent.add("0.0.4")
+    with pytest.raises(BridgeError):
+        await hub.params._pw_optional("0.0.4", 4, 0x3A, b"\x00")
+
+
 def test_installations_paired_before_are_corrected() -> None:
     """Channels as stored by 0.16.13 (diagnostics of issue #43) get their objects back from the catalogue."""
     from .conftest import DEFINITIONS
@@ -177,3 +216,51 @@ def test_installations_paired_before_are_corrected() -> None:
     assert len(set(_own_objects(installation["geraete"][0]))) == 8
     assert _own_objects(installation["geraete"][1]) == [(3, 0), (4, 26), (5, 52), (6, 78)]
     assert pair.fix_variant_channels(DEFINITIONS, installation) == []  # nothing left to do
+
+
+async def test_paired_device_counts_as_checked(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    """After deleting foreign links only factory entries are left: no second complete read after the reload."""
+    hub = setup_integration.runtime_data
+    g = {"name": "New", "ia": "0.0.40", "sn": NEW_SN, "typ": "DVT_SA1M",
+         "kanaele": pair._type_data(hub, "DVT_SA1M")[2]}
+    hub.installation["geraete"].append(g)
+    obj = g["kanaele"][0]["obj"]
+    sim.links[("0.0.40", obj)] = {1: ["01" + NEW_SN + "0001" + "0001"]}
+    assert await pair._delete_foreign_links(hub, g) == []
+    assert g["links"]["geprueft"] and g["links"]["auffaellig"] == []
+
+
+async def test_not_checked_when_tables_unreadable(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    hub = setup_integration.runtime_data
+    g = {"name": "New", "ia": "0.0.40", "sn": NEW_SN, "typ": "DVT_SA1M",
+         "kanaele": pair._type_data(hub, "DVT_SA1M")[2]}
+    assert await pair._delete_foreign_links(hub, g)  # no link table in the simulator: not readable
+    assert "links" not in g
+
+
+async def test_slow_device_skips_foreign_links(hass: HomeAssistant, setup_integration, sim: BridgeSim,
+                                               monkeypatch: pytest.MonkeyPatch) -> None:
+    """DIN-rail actuator behind a receiver module (2–3 s per link entry): pairing does not read all tables."""
+    from custom_components.enet_bridge import check
+    monkeypatch.setattr(check, "SLOW_ENTRY_S", -1)  # every answer counts as slow
+    hub = setup_integration.runtime_data
+    g = {"name": "New", "ia": "0.0.40", "sn": NEW_SN, "typ": "DVT_SA1M",
+         "kanaele": pair._type_data(hub, "DVT_SA1M")[2]}
+    obj = g["kanaele"][0]["obj"]
+    sim.links[("0.0.40", obj)] = {1: ["01" + NEW_SN + "0001" + "0001"]}
+    assert await pair._delete_foreign_links(hub, g) == []
+    assert g["langsam"] is True and "links" not in g
+    assert len([c for c in sim.sent("fp_read") if c["ia"] == "0.0.40"]) == 1
+
+
+async def test_din_rail_pairing_saves_answers(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    """DIN-rail actuator (behind a receiver module, 1 % transmit time): no link tables, settings not read back."""
+    hub = setup_integration.runtime_data
+    sim.devices.append(Device(NEW_SN, DA4R))
+    g = await pair.add(hub, "DIN dimmer")
+    assert hub.din_rail(g) and g["langsam"] is True and "links" not in g
+    assert not [c for c in sim.sent("fp_read") if c["ia"] == g["ia"] and c.get("pid") == 63]
+    written = {(c["obj"], c["start"]) for c in sim.sent("prop_write") if c["ia"] == g["ia"] and c["pid"] == 79}
+    read_back = {(c["obj"], c["start"]) for c in sim.sent("prop_read") if c["ia"] == g["ia"] and c["pid"] == 79}
+    assert written and not (written & read_back)
+    assert hub.params.values_[NEW_SN]  # cache filled from the written values
