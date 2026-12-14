@@ -329,7 +329,7 @@ class Check:
             if g.get("links", {}).get("geprueft"):
                 self._report_links(g)
                 continue
-            if g.get("langsam"):
+            if g.get("langsam") or self.hub.din_rail(g):
                 continue  # only on request ("Read links"): a complete read takes minutes and blocks all commands
             try:
                 await self.read_device_links(g, background=True)
