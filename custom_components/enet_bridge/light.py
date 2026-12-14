@@ -160,6 +160,8 @@ class EnetLight(EnetEntity, LightEntity):
             self._z.on = True
             if self.channel.art != KIND_DIMMER:
                 self._z.percent = 100
+        if self.channel.art == KIND_DIMMER:
+            self._z.switched_on = time.monotonic()  # load check (check.load)
         # provisional; the actuator reports its state itself, or the bridge polls after 8 s
         self._z.known = True
         self.async_write_ha_state()
@@ -167,5 +169,5 @@ class EnetLight(EnetEntity, LightEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         if not self.hub.scenes.suppressed(self.channel.key, False, None):  # otherwise already off via the eNet scene
             await self._send("switch", on=False)
-        self._z.on, self._z.known = False, True
+        self._z.on, self._z.known, self._z.switched_on = False, True, 0.0
         self.async_write_ha_state()

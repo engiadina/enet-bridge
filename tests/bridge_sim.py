@@ -38,6 +38,7 @@ class BridgeSim:
         self.silent: set[str] = set()   # IAs of actuators that do not answer (result timeout)
         self.nack: dict[str, int] = {}  # IA → return code of a negative acknowledgement
         self.nack_props: set[tuple[int, int]] = set()  # (obj, PID) whose prop_write the actuators reject
+        self.no_load: set[str] = set()  # IAs of dimmers without a lamp: acknowledge, stay off, report nothing
         self.values: dict[tuple, str] = {}  # (ia, obj, pid, start) → hex value for prop_read / fp_read
         self.links: dict[tuple[str, int], dict[int, list[str]]] = {}  # (ia, obj) → GO → link table entries (hex)
         self.commands: list[dict[str, Any]] = []
@@ -162,7 +163,7 @@ class BridgeSim:
 
     def _switch(self, cid: int, cmd: dict[str, Any], **state: Any) -> list[dict[str, Any]]:
         out = self._result(cid, cmd, ch=cmd.get("ch"), type="set")
-        if len(out) > 1 and out[1].get("ok"):
+        if len(out) > 1 and out[1].get("ok") and cmd["ia"] not in self.no_load:
             self.states.setdefault((cmd["ia"], cmd["ch"]), {"on": False, "percent": 0}).update(state)
             out.append(self._state_event(cmd["ia"], cmd["ch"], "status"))
         return out

@@ -405,7 +405,8 @@
         }
       },
       "progress": {
-        "suchen": "Suche läuft – Gerät jetzt in den Lernmodus versetzen. Einlernen und Programmieren dauern bis zu 2 Minuten."
+        "suchen": "Suche läuft – Gerät jetzt in den Lernmodus versetzen. Einlernen und Programmieren dauern bis zu 2 Minuten.",
+        "lesen": "Gerät gefunden – Geräteparameter werden gelesen, bitte warten. Bei Reiheneinbaugeräten dauert das etwa 2 Minuten."
       },
       "abort": {
         "eingelernt": "{name} ({typ}) als {ia} eingelernt.",
@@ -583,6 +584,10 @@
     "unbekannter_sender": {
       "title": "eNet: unbekannter Sender ({sn})",
       "description": "Ein Sender mit der Seriennummer {sn} drückt Tasten, steht aber nicht in der Anlage (z. B. nach dem Export nachgerüstet). Hinzufügen: Einstellungen → Geräte & Dienste → eNet → „Gerät hinzufügen“."
+    },
+    "keine_last": {
+      "title": "eNet: {name} – Lampe defekt oder nicht angeschlossen?",
+      "description": "{name} (Adresse {ia}) wurde eingeschaltet und hat den Befehl bestätigt, meldet danach aber „aus“. Ein Dimmer ohne Last bleibt aus – vermutlich ist die Lampe defekt, herausgedreht oder nicht angeschlossen. Lampe prüfen; die Meldung verschwindet, sobald der Dimmer wieder „ein“ meldet."
     },
     "szene_wird_uebertragen": {
       "title": "eNet: Szene {szene} wird übertragen – bitte warten",
