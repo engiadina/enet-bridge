@@ -525,7 +525,13 @@ async def add(hub: Hub, name: str | None = None, room: str | None = None) -> dic
     """Complete pairing (service and "+ Add device"): search, take over, set room; a transmitter is programmed right
     away (awake in learning mode) and released – its learning LED stops blinking = paired."""
     known = {x["sn"] for x in hub.installation["geraete"]}
-    g = await pair(hub, name)
+    return await finish(hub, await pair(hub, name), known, room)
+
+
+async def finish(hub: Hub, g: dict[str, Any], known: set[str], room: str | None = None) -> dict[str, Any]:
+    """Second part of pairing, after the device was found and taken over: settings, scenes, room, transmitter
+    programming. known: serial numbers of the installation before pairing. The dialog shows its own text for this
+    part ("reading device parameters") – with DIN-rail actuators it takes about 2 minutes."""
     if g["rolle"] == "aktor":
         errors = await _initialize(hub, g, g["sn"] in known)
         if errors:

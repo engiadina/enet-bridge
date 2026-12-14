@@ -405,7 +405,8 @@
         }
       },
       "progress": {
-        "suchen": "Searching – put the device into learning mode now. Teaching in and programming take up to 2 minutes."
+        "suchen": "Searching – put the device into learning mode now. Teaching in and programming take up to 2 minutes.",
+        "lesen": "Device found – reading device parameters, please wait. With DIN-rail devices this takes about 2 minutes."
       },
       "abort": {
         "eingelernt": "{name} ({typ}) taught in as {ia}.",
