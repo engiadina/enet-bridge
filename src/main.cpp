@@ -42,7 +42,7 @@
 #include "esp_efuse.h"
 #endif
 
-static const char* kFwVersion = "0.8.41";
+static const char* kFwVersion = "0.8.42";
 static const int kProtoVersion = 1;
 #if defined(ENET_BOARD_ZWA2)
 static const char* kNoRadio = "Funkmodem (ZG23) nicht erkannt";

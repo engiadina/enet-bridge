@@ -23,8 +23,8 @@ constexpr uint8_t kTries = 5;
 // Slow actuators: DIN-rail devices behind a receiver module (5452 00) process every received request one after
 // another (~0.6 s each, also the repetitions) – with 400 ms the repetitions pile up and an answer takes 2.3–3 s
 // (office 2026-12-14, 5431 00). An actuator that answers kSlowAnswerMs or later after the last attempt gets
-// kSlowAckTimeoutMs for its first attempts (a single request took 1.1–3 s); one that answers within kFastAnswerMs is fast again.
-constexpr uint32_t kSlowAckTimeoutMs = 3000, kSlowAnswerMs = 300, kFastAnswerMs = 200;
+// kSlowAckTimeoutMs for its first attempts (a single link-table or switch request takes 1.1–3 s even without repetition); one that answers within kFastAnswerMs is fast again.
+constexpr uint32_t kSlowAckTimeoutMs = 4000, kSlowAnswerMs = 300, kFastAnswerMs = 200;
 constexpr size_t kMaxSlow = 16;
 constexpr uint32_t kRealServerReportMs = 60000;  // report a real server at most once per minute
 // Channel busy (LBT): retry sending after kBusyRetryMs without using up an attempt, at most kBusyRetries×

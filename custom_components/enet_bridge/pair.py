@@ -23,8 +23,11 @@ from datetime import datetime
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
+from homeassistant.util import dt as dt_util
+
 from . import versions
 from .bridge import BridgeError
+from .check import SlowDevice
 from .const import KIND_BLIND
 from .iex import ACTUATOR_ROCKERS, CHANNEL_TYPES, DEVICE_TYPES, PRODUCT_TYPES, ia_str, product_ident
 from .measurements import MEASUREMENT_KINDS
@@ -477,12 +480,19 @@ async def _initialize(hub: Hub, g: dict[str, Any], known: bool) -> list[str]:
 
 
 async def _delete_foreign_links(hub: Hub, g: dict[str, Any]) -> list[str]:
-    """New device: every created link (not the factory entries) comes from elsewhere – delete them."""
+    """New device: every created link (not the factory entries) comes from elsewhere – delete them. Afterwards only
+    factory entries are left: the device counts as checked, so the link check after the reload does not read all
+    tables a second time (DIN-rail actuators: 2–3 s per entry, minutes per device)."""
     errors: list[str] = []
     for c in g.get("kanaele", []):
         k = SimpleNamespace(ia=g["ia"], obj=c["obj"], key=f"{g['ia']}/{c['nr']}")
         try:
-            foreign = [x for x in await hub.check.read_table(k) if x.typ != 1]
+            foreign = [x for x in await hub.check.read_table(k, g) if x.typ != 1]
+        except SlowDevice:
+            # DIN-rail actuator behind a receiver module: reading all tables would take about 10 minutes – skip
+            # (a device reset to factory settings has no foreign links; "Read links" checks it on request)
+            _LOGGER.info("%s answers slowly: foreign links not checked during pairing", g["name"])
+            return errors
         except BridgeError as err:
             errors.append(f"K{c['nr']}: {err}")
             continue
@@ -498,6 +508,9 @@ async def _delete_foreign_links(hub: Hub, g: dict[str, Any]) -> list[str]:
             await hub.params.program(g["ia"], hub.device_obj(g), c["obj"], steps, purpose=tr("zweck_alt_links"))
         except BridgeError as err:
             errors.append(f"K{c['nr']}: {err}")
+    if not errors:
+        g["links"] = {"geprueft": dt_util.now().isoformat(timespec="seconds"), "auffaellig": []}
+        await hub.save_installation()
     return errors
 
 

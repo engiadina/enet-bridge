@@ -11,6 +11,7 @@ import itertools
 import json
 import logging
 import threading
+import time
 from collections import deque
 from collections.abc import Callable
 from datetime import datetime
@@ -26,6 +27,10 @@ _LOGGER = logging.getLogger(__name__)
 Listener = Callable[[dict[str, Any]], None]
 HISTORY_MAX = 300  # last messages to/from the bridge for "download diagnostics"
 HISTORY_CHARS = 400  # at most this many characters per entry (the configuration upload is long)
+
+
+# commands of the user (HA entities, scenes): background reads (link checks) give them way
+OPERATIONS = ("switch", "dim", "cover", "set", "scene_call")
 
 
 class BridgeError(Exception):
@@ -45,6 +50,7 @@ class Bridge:
         self._loop = loop
         self.port = port
         self.listen_only_mode = False  # "listen only": no radio commands (request, send) to the bridge
+        self.last_operation = 0.0  # time.monotonic() of the last switch/dim/cover command (background reads wait)
         self._ser: serial.Serial | None = None
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
@@ -212,6 +218,8 @@ class Bridge:
     async def request(self, cmd: str, timeout: float = 10.0, **fields: Any) -> dict[str, Any]:
         """Send a radio command and wait for the result ("ev":"result")."""
         self._not_listen_only()
+        if cmd in OPERATIONS:
+            self.last_operation = time.monotonic()
         cid = next(self._ids)
         reply_fut = self._loop.create_future()
         result_fut = self._loop.create_future()

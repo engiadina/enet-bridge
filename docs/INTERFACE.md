@@ -108,7 +108,7 @@ Radio commands **always** end with exactly one `result` (success, error or abort
 | Value | Size | Origin |
 |---|---|---|
 | Acknowledgement timeout per attempt | 400 ms, +150 ms per retry (400/550/700/850/1000) | actuators reply after 40–60 ms |
-| Slow actuators (since firmware 0.8.41) | first timeout 3000 ms (+150 ms per retry) for an actuator that answered 300 ms or later after the last attempt; back to 400 ms after an answer within 200 ms | DIN-rail actuators behind a receiver module 5452 00 process each request (also repetitions) one after another, ≈ 0.6 s each |
+| Slow actuators (since firmware 0.8.42) | first timeout 4000 ms (+150 ms per retry) for an actuator that answered 300 ms or later after the last attempt; back to 400 ms after an answer within 200 ms | DIN-rail actuators behind a receiver module 5452 00 answer link-table and switch requests only after 1.1–3 s |
 | Attempts | 5 (≈ 3.5 s until `timeout`) | server: 3 in a 400 ms grid; since firmware 0.5.2 more, against short interference |
 | Channel busy (LBT, waited 30 ms) | retry after 20 ms, does not count as an attempt, at most 20× per job | since 0.5.3; `stats.tx_busy` counts every occurrence |
 | Spacing of commands within a scene | after acknowledgement (~70 ms) | server |
