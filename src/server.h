@@ -20,6 +20,12 @@ constexpr size_t kMaxChannels = 48, kMaxActions = 128, kMaxScenes = 32, kMaxKeys
 // not hit all attempts (the eNet Server only tries 3× at 400 ms intervals)
 constexpr uint32_t kAckTimeoutMs = 400, kAckStepMs = 150, kPollDelayMs = 8000;
 constexpr uint8_t kTries = 5;
+// Slow actuators: DIN-rail devices behind a receiver module (5452 00) process every received request one after
+// another (~0.6 s each, also the repetitions) – with 400 ms the repetitions pile up and an answer takes 2.3–3 s
+// (office 2026-12-14, 5431 00). An actuator that answers kSlowAnswerMs or later after the last attempt gets
+// kSlowAckTimeoutMs for its first attempts; one that answers within kFastAnswerMs is fast again.
+constexpr uint32_t kSlowAckTimeoutMs = 1200, kSlowAnswerMs = 300, kFastAnswerMs = 200;
+constexpr size_t kMaxSlow = 16;
 constexpr uint32_t kRealServerReportMs = 60000;  // report a real server at most once per minute
 // Channel busy (LBT): retry sending after kBusyRetryMs without using up an attempt, at most kBusyRetries×
 constexpr uint32_t kBusyRetryMs = 20;
@@ -178,6 +184,7 @@ class Server {
   bool queueGroupWrite(uint16_t ga, const uint8_t* data, uint8_t len, uint32_t id);
   bool runScene(uint8_t idx, uint32_t id = 0);
   size_t queueLength() const { return qCount_ + (busy_ ? 1 : 0); }
+  bool slow(uint16_t ia) const { return isSlow(ia); }
 
   const ChannelState& state(size_t i) const { return st_[i]; }
   int channelIndex(uint16_t ia, uint16_t handle) const;  // -1: unknown
@@ -226,6 +233,11 @@ class Server {
   uint8_t tries_ = 0, busyRetries_ = 0;
   bool txPending_ = false;  // last transmit attempt not sent because the channel was busy
   uint32_t deadline_ = 0;
+  uint32_t sentAt_ = 0;             // last transmitted attempt of the current job
+  uint16_t slow_[kMaxSlow] = {};    // IAs of slow actuators (0 = free)
+  size_t slowNext_ = 0;             // next slot to overwrite when full
+  bool isSlow(uint16_t ia) const;
+  void noteAnswer(uint16_t ia, uint32_t latency);
 };
 
 }  // namespace enet

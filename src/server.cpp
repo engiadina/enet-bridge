@@ -327,11 +327,13 @@ void Server::sendJob(uint32_t now) {
       break;
   }
   bool sent = n && io_.transmit(frame, n);
+  if (sent) sentAt_ = now;
   txPending_ = !sent && busyRetries_ < kBusyRetries;
   if (txPending_) ++busyRetries_;
+  uint32_t ack = isSlow(cur_.ia) ? kSlowAckTimeoutMs : kAckTimeoutMs;
   deadline_ = now + (txPending_                           ? kBusyRetryMs
                      : cur_.kind == JobKind::GROUP_WRITE ? kGroupGapMs
-                                                         : kAckTimeoutMs + (tries_ - 1) * kAckStepMs);
+                                                         : ack + (tries_ - 1) * kAckStepMs);
   if (cur_.kind == JobKind::NP_WRITE && !txPending_) finishJob(sent, sent ? 0 : -1, nullptr, 0, now);
 }
 
@@ -345,8 +347,36 @@ void Server::startJob(uint32_t now) {
   sendJob(now);
 }
 
+bool Server::isSlow(uint16_t ia) const {
+  if (!ia) return false;
+  for (uint16_t s : slow_)
+    if (s == ia) return true;
+  return false;
+}
+
+void Server::noteAnswer(uint16_t ia, uint32_t latency) {
+  if (!ia) return;
+  for (uint16_t& s : slow_) {
+    if (s != ia) continue;
+    if (latency < kFastAnswerMs) s = 0;  // fast again (e.g. marked after interference)
+    return;
+  }
+  if (latency < kSlowAnswerMs) return;
+  for (uint16_t& s : slow_) {
+    if (!s) {
+      s = ia;
+      return;
+    }
+  }
+  slow_[slowNext_] = ia;
+  slowNext_ = (slowNext_ + 1) % kMaxSlow;
+}
+
 void Server::finishJob(bool ok, int rc, const uint8_t* val, size_t len, uint32_t now) {
   busy_ = false;
+  // an answer (positive or negative), not a timeout: remember how fast the actuator is
+  if (rc != -1 && cur_.kind != JobKind::GROUP_WRITE && cur_.kind != JobKind::NP_WRITE)
+    noteAnswer(cur_.ia, now - sentAt_);
   if (cur_.kind != JobKind::GO_SET && cur_.kind != JobKind::GO_READ) {
     if (cur_.scene >= 0) return sceneStep(ok);
     uint16_t start = cur_.kind == JobKind::GROUP_WRITE ? cur_.handle : cur_.start;

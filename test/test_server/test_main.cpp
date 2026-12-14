@@ -305,6 +305,49 @@ void test_busy_channel_keeps_try() {
   TEST_ASSERT_EQUAL_STRING("#7 0004 h2 set ok rc0 t1", io.results[0].c_str());
 }
 
+void test_slow_actuator() {
+  FakeIo io;
+  enet::Server s(io);
+  s.setConfig(testanlageConfig());
+  const uint8_t on = 1, off = 0;
+  // answers only 350 ms after the 4th attempt (DIN-rail actuator behind a receiver module)
+  s.queueSet(0x0004, 2, &on, 1, enet::Origin::HOST, 1);
+  s.tick(0);
+  s.tick(400);
+  s.tick(950);
+  s.tick(1650);
+  TEST_ASSERT_EQUAL(4, io.tx.size());
+  feed(s, kAckStylos, 2000);
+  TEST_ASSERT_EQUAL_STRING("#1 0004 h2 set ok rc0 t4", io.results[0].c_str());
+  TEST_ASSERT_TRUE(s.slow(0x0004));
+  // next command: first attempt waits 1.2 s
+  s.queueSet(0x0004, 2, &off, 1, enet::Origin::HOST, 2);
+  s.tick(3000);
+  s.tick(4199);
+  TEST_ASSERT_EQUAL(5, io.tx.size());
+  s.tick(4200);
+  TEST_ASSERT_EQUAL(6, io.tx.size());
+  // a quick answer: fast again, the next command repeats after 400 ms
+  feed(s, kAckStylos, 4250);
+  TEST_ASSERT_FALSE(s.slow(0x0004));
+  s.queueSet(0x0004, 2, &on, 1, enet::Origin::HOST, 3);
+  s.tick(5000);
+  s.tick(5400);
+  TEST_ASSERT_EQUAL(8, io.tx.size());
+}
+
+void test_quick_answer_stays_fast() {
+  FakeIo io;
+  enet::Server s(io);
+  s.setConfig(testanlageConfig());
+  const uint8_t on = 1;
+  s.queueSet(0x0004, 2, &on, 1, enet::Origin::HOST, 1);
+  s.tick(0);
+  s.tick(400);           // lost first attempt (interference)
+  feed(s, kAckStylos, 450);  // answer 50 ms after the repetition
+  TEST_ASSERT_FALSE(s.slow(0x0004));
+}
+
 // Response of an actuator 0.0.5 (under domain) to A_PropertyValue_Read
 static void feedPropResp(enet::Server& s, uint16_t src, uint8_t obj, uint8_t pid, uint16_t start, uint8_t count,
                          const char* valHex, uint32_t now) {
@@ -697,6 +740,8 @@ int main() {
   RUN_TEST(test_key_kinds_and_lookup);
   RUN_TEST(test_real_server_reported);
   RUN_TEST(test_busy_channel_keeps_try);
+  RUN_TEST(test_slow_actuator);
+  RUN_TEST(test_quick_answer_stays_fast);
   RUN_TEST(test_prop_read_write);
   RUN_TEST(test_link_table);
   RUN_TEST(test_scene_call_group);
