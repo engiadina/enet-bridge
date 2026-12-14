@@ -584,6 +584,10 @@
       "title": "eNet: unknown sender ({sn})",
       "description": "A sender with serial {sn} presses keys but is not part of the installation. Add it: Settings → Devices & services → eNet → \"Add device\"."
     },
+    "keine_last": {
+      "title": "eNet: {name} – lamp broken or not connected?",
+      "description": "{name} (address {ia}) was switched on and confirmed the command, but then reports \"off\". A dimmer without a load stays off – the lamp is probably broken, unscrewed or not connected. Check the lamp; this message disappears as soon as the dimmer reports \"on\" again."
+    },
     "szene_wird_uebertragen": {
       "title": "eNet: scene {szene} is being transferred – please wait",
       "description": "The eNet part of the scene {szene} is being written to the actuators. Until this is finished the scene runs lamp by lamp via Home Assistant. This notice disappears by itself."

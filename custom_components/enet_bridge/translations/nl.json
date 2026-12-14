@@ -584,6 +584,10 @@
       "title": "eNet: onbekende zender ({sn})",
       "description": "Een zender met serienummer {sn} drukt toetsen in, maar hoort niet bij de installatie. Voeg hem toe: Instellingen → Apparaten & diensten → eNet → \"Apparaat toevoegen\"."
     },
+    "keine_last": {
+      "title": "eNet: {name} – lamp defect of niet aangesloten?",
+      "description": "{name} (adres {ia}) is ingeschakeld en heeft de opdracht bevestigd, maar meldt daarna \"uit\". Een dimmer zonder belasting blijft uit – de lamp is waarschijnlijk defect, losgedraaid of niet aangesloten. Controleer de lamp; deze melding verdwijnt zodra de dimmer weer \"aan\" meldt."
+    },
     "szene_wird_uebertragen": {
       "title": "eNet: scène {szene} wordt overgedragen – even geduld",
       "description": "Het eNet-deel van de scène {szene} wordt naar de actoren geschreven. Tot dit klaar is, wordt de scène lamp voor lamp via Home Assistant uitgevoerd. Deze melding verdwijnt vanzelf."

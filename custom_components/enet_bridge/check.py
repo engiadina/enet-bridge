@@ -6,6 +6,9 @@ issues (Settings → Repairs). Only reads; repairs happen only after confirmatio
   then nothing is read at all, the conversion follows after switching it off).
 - Scene links (GA → GO 6 recall, GA+1 → GO 19 sum status) are missing in members of an HA scene.
 - Key presses of a transmitter that is not in the installation.
+- Dimmer without load: switched on by HA and acknowledged, but no status message and the status request after
+  8 s says "off" (measured 2026-12-14 at a Gira 5420 00 with the lamp removed) – lamp broken or not connected.
+  Disappears as soon as the dimmer reports "on".
 - Suspicious entries in the actuators' link tables (link_table.py): stale links from the server or transmitters and
   links of foreign devices. Read once per actuator (afterwards reported from the installation data) and on request
   (service `verknuepfungen_lesen`, repair dialog); removed or kept only after confirmation.
@@ -16,24 +19,27 @@ import asyncio
 import hashlib
 import logging
 import re
+import time
 from typing import TYPE_CHECKING
 
 from homeassistant.core import callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 
 from . import link_table as lt
 from .bridge import BridgeError
-from .const import DOMAIN
+from .const import DOMAIN, KIND_DIMMER
 from .scenes import GO_SUMSTATUS_GET, GO_SCENE, PID_LINKS
 from .texts import tr
 
 if TYPE_CHECKING:
-    from .hub import Hub, Channel
+    from .hub import Hub, Channel, ChannelState
 
 _LOGGER = logging.getLogger(__name__)
 
 MAX_LINKS = 24  # maximum entries read per GO (end of table = nack rc 255)
+LOAD_WINDOW_S = 30  # status request of the bridge comes 8 s after the command; later replies are not related
 
 
 class Check:
@@ -91,6 +97,26 @@ class Check:
             return
         self._unknown.add(sn)
         self._report_state(self._id("unbekannter_sender", sn), "unbekannter_sender", {"sn": sn})
+
+    @callback
+    def load(self, key: str, z: ChannelState, source: str | None) -> None:
+        """Dimmer state report: "off" in reply to the status request right after a switch-on by HA = no load."""
+        k = next((k for k in self.hub.channels_ if k.key == key), None)
+        if k is None or k.art != KIND_DIMMER:
+            return
+        issue_id = self._id("keine_last", f"{k.enet_device['sn']}/{k.nr}")
+        if z.on:
+            z.switched_on = 0.0
+            self._done(issue_id)
+            return
+        if source != "poll" or not z.switched_on or time.monotonic() - z.switched_on > LOAD_WINDOW_S:
+            return
+        z.switched_on = 0.0
+        entity_id = er.async_get(self.hass).async_get_entity_id("light", DOMAIN, f"{k.enet_device['sn']}_{k.nr}")
+        state = self.hass.states.get(entity_id) if entity_id else None
+        name = state.name if state else k.enet_device["name"]
+        _LOGGER.warning("%s: switched on, but the dimmer reports off – lamp broken or not connected?", name)
+        self._report_state(issue_id, "keine_last", {"name": name, "ia": k.ia})
 
     # --- Scenes ----------------------------------------------------------------
     @callback
