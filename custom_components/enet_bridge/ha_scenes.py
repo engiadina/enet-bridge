@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.logbook import async_log_entry
@@ -18,8 +17,7 @@ from homeassistant.const import ATTR_ENTITY_ID, EVENT_CALL_SERVICE, STATE_ON
 from homeassistant.core import Event, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.util.file import write_utf8_file_atomic
-from homeassistant.util.yaml import dump, load_yaml
+from homeassistant.util.yaml import load_yaml
 
 from .bridge import BridgeError
 from .const import KIND_DIMMER, DOMAIN
@@ -45,7 +43,9 @@ def scene_value(channel: Channel, state_: dict[str, Any]) -> int:
 
 
 def state_from_value(channel: Channel, value: int) -> dict[str, Any]:
-    """SCV1 byte → state of a lamp in scenes.yaml (inverse of scene_value)."""
+    """SCV1 byte → state of a lamp in a scene (inverse of scene_value). The integration does not write scenes.yaml
+    (HACS review 2026-12: an integration must not change the user's configuration files) – imported eNet scenes stay
+    scene entities of the integration; kept for showing a scene as YAML to copy (planned action)."""
     if not value:
         return {"state": "off"}
     return {"state": "on", "brightness": value} if channel.art == KIND_DIMMER else {"state": "on"}
@@ -266,105 +266,3 @@ class HaScenes:
             await self.hass.services.async_call("scene", "turn_on", {ATTR_ENTITY_ID: eid}, blocking=True)
         finally:
             self.per_taste.discard(ha_id)
-
-    # --- Convert: eNet scenes (import) → HA scenes ----------------------------
-    async def convert(self) -> None:
-        """Create eNet scenes and bridge scenes from the import as HA scenes.
-
-        eNet scenes: values read from the actuators; the eNet scene stays in the actuators and becomes the eNet part,
-        the new HA scene takes over the entity ID of the old eNet scene entity. If a value is missing (radio), the
-        scene stays unchanged until the next start.
-        Bridge scenes (links of the eNet Server with single commands, e.g. "lights on"): states from the commands;
-        the reconciliation then creates the eNet part, and the keys then call "Scene: …"."""
-        async with self._lock:
-            manager = self.hub.scenes
-            channels_ = {k.key: k for k in self.hub.channels_}
-            entity = {k.key: e for e, k in self._lamps().items()}
-            new = []
-            for i, s in enumerate([s for s in manager.scenes if s.art != "ha"]):
-                values_: dict[str, int] = {}
-                for key in s.members:
-                    k = channels_.get(key)
-                    if k is None or key not in entity:
-                        continue
-                    for _ in range(3):
-                        try:
-                            r = await self.hub.bridge.request("prop_read", ia=k.ia, obj=k.obj, pid=79,
-                                                              start=4 + s.nr, count=1)
-                            values_[key] = bytes.fromhex(r.get("value", ""))[0]
-                            break
-                        except (BridgeError, IndexError) as err:
-                            _LOGGER.debug("Scene %s, %s: value not read (%s)", s.name, key, err)
-                if len(values_) < len([m for m in s.members if m in entity]):
-                    _LOGGER.warning("Scene %s: not all scene values readable – converting on next start", s.name)
-                    continue
-                ha_id = f"{int(time.time() * 1000) + i}"
-                entry_ = {"id": ha_id, "name": s.name,
-                           "entities": {entity[key]: state_from_value(channels_[key], w) for key, w in values_.items()},
-                           "metadata": {}}
-                new.append((s, ha_id, entry_, values_))
-            bridge = self._bridge_scenes(channels_, entity)
-            if not new and not bridge:
-                return
-            reg = er.async_get(self.hass)
-            path_ = self.hass.config.path("scenes.yaml")
-
-            def write() -> None:
-                try:
-                    data_ = load_yaml(path_) or []
-                except FileNotFoundError:
-                    data_ = []
-                data_ += [e for _, _, e, _ in new] + [e for _, e in bridge]
-                write_utf8_file_atomic(path_, dump(data_))
-
-            await self.hass.async_add_executor_job(write)
-            for s, ha_id, _, values_ in new:
-                old = reg.async_get_entity_id("scene", DOMAIN, f"{self.hub.entry_id}_szene_{s.id}")
-                button = reg.async_get_entity_id("button", DOMAIN, f"{self.hub.entry_id}_szene_{s.id}_speichern")
-                for eid in (old, button):
-                    if eid:
-                        reg.async_remove(eid)
-                if old:  # reserve the entity ID of the old eNet scene for the HA scene
-                    reg.async_get_or_create("scene", "homeassistant", ha_id, suggested_object_id=old.split(".", 1)[1])
-                s.art, s.ha_id, s.values_, s.open_items = "ha", ha_id, values_, []
-            await manager._save()
-            if bridge:  # switch keys to the new HA scene, the bridge scene is dropped
-                esp = self.hub.installation["esp"]
-                for name, entry_ in bridge:
-                    for t in esp.get("server_tasten", []):
-                        if t.get("szene") == name:
-                            t.pop("szene")
-                            t["ha"] = entry_["id"]
-                    del esp["szenen"][name]
-                await self.hub.save_installation()
-                await self.hub._sync_config(self.hub.bridge.info)
-            names_ = [s.name for s, *_ in new] + [n for n, _ in bridge]
-            _LOGGER.info("Created as HA scenes: %s", ", ".join(names_))
-        await self.hass.services.async_call("scene", "reload", blocking=True)  # triggers the reconciliation
-        self.hub.activity(tr("akt_szenen_uebernommen", namen=", ".join(names_)))
-
-    def _bridge_scenes(self, channels_: dict[str, Channel], entity: dict[str, str]) -> list[tuple[str, dict]]:
-        """Bridge scenes that only contain single commands to known lamps → (name, scenes.yaml entry).
-        Handle = channel offset + GO (2 switch 00/01, 4 dim value 0–255; dim value 0 = off)."""
-        out = []
-        for i, (name, actions) in enumerate(self.hub.installation.get("esp", {}).get("szenen", {}).items()):
-            states_: dict[str, dict] = {}
-            for a in actions:
-                if a["ia"] == "0.0.0":
-                    break  # calls an eNet scene: stays a bridge scene
-                hits = None
-                for k in channels_.values():
-                    off = next((x.get("offset", 0) for x in k.enet_device.get("kanaele", []) if x["nr"] == k.nr), 0)
-                    if k.ia == a["ia"] and a["handle"] - off in (2, 4):
-                        hits = k, a["handle"] - off
-                        break
-                if hits is None or hits[0].key not in entity:
-                    break
-                k, go = hits
-                value = int(a["wert"], 16)
-                states_[entity[k.key]] = state_from_value(k, 255 if go == 2 and value else value)
-            else:
-                if states_:
-                    out.append((name, {"id": f"{int(time.time() * 1000) + 500 + i}", "name": name,
-                                       "entities": states_, "metadata": {}}))
-        return out

@@ -1152,8 +1152,7 @@ class Hub:
             from .calibration import restore_interrupted
 
             await restore_interrupted(self)  # travel times of measurements interrupted by a restart
-            for step in (self.ha_scenes.convert,  # eNet scenes from the import → HA scenes (once)
-                            self.ha_scenes.reconcile,  # only differences go out over the radio
+            for step in (self.ha_scenes.reconcile,  # only differences go out over the radio
                             self.check.check_links,  # installation check: read only
                             self.check.check_links_tables):  # link tables (once per actuator), read only
                 try:
