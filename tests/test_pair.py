@@ -92,8 +92,10 @@ async def test_delete_device_in_home_assistant(hass: HomeAssistant, setup_integr
     device = reg.async_get_device_by_identifier((DOMAIN, "000a00000006"), entry.entry_id)
     from custom_components.enet_bridge import async_remove_config_entry_device
 
+    hellos = len(sim.sent("hello"))
     assert await async_remove_config_entry_device(hass, entry, device)
     assert all(g["sn"] != "000a00000006" for g in entry.runtime_data.installation["geraete"])
+    await wait_synced(hass, entry, sim, count=hellos + 1)  # the removal reloads: let it finish before teardown
 
 
 async def test_bridge_device_cannot_be_deleted(hass: HomeAssistant, setup_integration) -> None:
