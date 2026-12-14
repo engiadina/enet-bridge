@@ -26,7 +26,7 @@ from . import esp_config, firmware, layouts, versions, zwa2
 from .bridge import Bridge, BridgeError, foreign_radio, network_port
 from .const import CONF_BRIDGE_ID, CONF_PORT, KIND_DIMMER, KIND_BLIND, KIND_SWITCH, KIND_KEY, KIND_ROCKER, DOMAIN, SENSOR_TYPES
 from .installation import InstallationStore
-from .params import NOT_FOR_TYPE, Param, ParamStore, dpt9_decode
+from .params import NOT_FOR_TYPE, PID_PARAM, Param, ParamStore, dpt9_decode
 from .ha_scenes import HaScenes
 from .ha_rocker import HaRocker
 from .measurements import Measurements, is_measuring_device, untested
@@ -35,6 +35,9 @@ from .scenes import SceneManager
 from .texts import german, tr
 
 _LOGGER = logging.getLogger(__name__)
+
+# device properties of the parameter frame (see Hub._frame_properties)
+FRAME_PROPERTIES = ("REPEATER_MODE_ENABLE", "LEARN_MODE_ENABLE", "SUMSTATE_MAX_TIMEOUT")
 BATTERY_WARNING_S = 3600  # interval between "Battery low" log warnings per device
 
 OSV_HOLD_MS = 4000  # both rocker keys held this long: dimmer stores the switch-on brightness
@@ -254,6 +257,7 @@ class Hub:
         self.params.remember_states = self._remember_states
         self.params.restore_states = self._restore_states
         self.params.frame_report = self._frame_report
+        self.params.frame_properties = self._frame_properties
         self.programmed: set[str] = set()  # IAs whose actuator is currently in a programming frame
         self.senders_active: set[str] = set()  # SNs of transmitters (and sleeping sensors) being programmed
         self.scene_in_progress: str | None = None  # HA scene whose eNet part is currently being transferred
@@ -403,6 +407,29 @@ class Hub:
             z = self.state_[k.key]
             z.on, z.percent, z.known = True, percent_, True
             async_dispatcher_send(self.hass, self.signal(f"state_{k.key}"))
+
+    def _frame_properties(self, ia: str) -> list[tuple[int, int, bytes]]:
+        """Device properties the eNet Server writes in every parameter frame, with their current setting (stored
+        value, otherwise the factory value): repeater mode (PID 0x3A), manual commissioning (0x41), acknowledgement
+        timeout (0x42) – only those in the type's catalogue entry. Writing fixed factory values instead switched a
+        repeater off again with every changed setting; the blind control button 5491 has no repeater mode at all
+        (server middleware 2.40: KnxRfUserObject1Properties)."""
+        g = next((g for g in self.installation["geraete"] if g["ia"] == ia), None)
+        if g is None:
+            return []
+        out = []
+        for x in self.definitions.get(g.get("typ", ""), {}).get("geraet", []):
+            p = Param(x)
+            if p.id not in FRAME_PROPERTIES or p.d["pid"] == PID_PARAM:
+                continue
+            value = self.params.raw_(g["sn"], p)
+            if value is None or len(value) != p.length:
+                try:
+                    value = p.encode(p.d["typ"]["standard"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+            out.append((p.d["obj"], p.d["pid"], value))
+        return sorted(out, key=lambda t: t[1])
 
     def device_obj(self, enet_device: dict[str, Any]) -> int:
         """Device object (timestamp when programming): from the device definitions, otherwise 4."""

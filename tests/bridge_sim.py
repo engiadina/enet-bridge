@@ -37,6 +37,7 @@ class BridgeSim:
         self.states: dict[tuple[str, int], dict[str, Any]] = {}  # (ia, ch) → on/percent/kind…
         self.silent: set[str] = set()   # IAs of actuators that do not answer (result timeout)
         self.nack: dict[str, int] = {}  # IA → return code of a negative acknowledgement
+        self.nack_props: set[tuple[int, int]] = set()  # (obj, PID) whose prop_write the actuators reject
         self.no_load: set[str] = set()  # IAs of dimmers without a lamp: acknowledge, stay off, report nothing
         self.values: dict[tuple, str] = {}  # (ia, obj, pid, start) → hex value for prop_read / fp_read
         self.links: dict[tuple[str, int], dict[int, list[str]]] = {}  # (ia, obj) → GO → link table entries (hex)
@@ -199,6 +200,9 @@ class BridgeSim:
                             start=cmd.get("start"), value=self._prop(cmd))
 
     def _cmd_prop_write(self, cid: int, cmd: dict[str, Any]) -> list[dict[str, Any]]:
+        if (cmd.get("obj"), cmd.get("pid")) in self.nack_props:
+            return [self._ok(cid), {"ev": "result", "id": cid, "ok": False, "ia": cmd.get("ia"), "err": "nack",
+                                    "rc": 1, "type": "prop_write", "tries": 1}]
         key = (cmd.get("ia"), cmd.get("obj"), cmd.get("pid"), cmd.get("start"))
         self.values[key] = cmd.get("data", "")
         return self._result(cid, cmd, type="prop_write", obj=cmd.get("obj"), pid=cmd.get("pid"),
