@@ -184,7 +184,8 @@ async def test_frame_keeps_the_device_properties(hass: HomeAssistant, setup_inte
     hub = setup_integration.runtime_data
     g = _device(hub, "000a00000004")  # DVT_SA1M
     props = {x["id"]: pair.Param(x) for x in hub.definitions["DVT_SA1M"]["geraet"]}
-    hub.params.values_[g["sn"]] = {props["REPEATER_MODE_ENABLE"].key: "01", props["SUMSTATE_MAX_TIMEOUT"].key: "05"}
+    hub.params.values_[g["sn"]] = {props["REPEATER_MODE_ENABLE"].key: "01", props["SUMSTATE_MAX_TIMEOUT"].key: "05",
+                                   props["LEARN_MODE_ENABLE"].key: "01"}
     await hub.params.write_raw(g["ia"], hub.device_obj(g), 3, 2, b"\x01")
     written = {c["pid"]: c["data"] for c in sim.sent("prop_write") if c["ia"] == g["ia"] and c["pid"] in (0x3A, 0x41, 0x42)}
     assert written == {0x3A: "01", 0x41: "01", 0x42: "05"}
@@ -264,3 +265,34 @@ async def test_din_rail_pairing_saves_answers(hass: HomeAssistant, setup_integra
     read_back = {(c["obj"], c["start"]) for c in sim.sent("prop_read") if c["ia"] == g["ia"] and c["pid"] == 79}
     assert written and not (written & read_back)
     assert hub.params.values_[NEW_SN]  # cache filled from the written values
+
+
+async def test_frame_reads_missing_properties(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    """A device property not in the cache is read from the device first; if that fails it stays out of the frame –
+    no factory value that would switch a configured repeater off (HACS review)."""
+    hub = setup_integration.runtime_data
+    g = _device(hub, "000a00000004")  # DVT_SA1M
+    props = {x["id"]: pair.Param(x) for x in hub.definitions["DVT_SA1M"]["geraet"]}
+    rep = props["REPEATER_MODE_ENABLE"]
+    hub.params.values_[g["sn"]] = {props["SUMSTATE_MAX_TIMEOUT"].key: "05", props["LEARN_MODE_ENABLE"].key: "01"}
+    sim.values[(g["ia"], rep.d["obj"], rep.d["pid"], rep.d["start"])] = "01"  # repeater on in the device
+    await hub.params.write_raw(g["ia"], hub.device_obj(g), 3, 2, b"\x01")
+    written = {c["pid"]: c["data"] for c in sim.sent("prop_write") if c["ia"] == g["ia"] and c["pid"] == 0x3A}
+    assert written == {0x3A: "01"} and hub.params.values_[g["sn"]][rep.key] == "01"
+
+
+async def test_frame_leaves_out_unreadable_properties(hass: HomeAssistant, setup_integration, sim: BridgeSim,
+                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    hub = setup_integration.runtime_data
+    g = _device(hub, "000a00000004")
+    hub.params.values_[g["sn"]] = {}
+    real = hub.bridge.request
+
+    async def request(cmd, **fields):
+        if cmd == "prop_read" and fields.get("obj") == 4 and fields.get("pid") in (0x3A, 0x41, 0x42):
+            raise BridgeError("timeout", "no answer")
+        return await real(cmd, **fields)
+
+    monkeypatch.setattr(hub.bridge, "request", request)
+    await hub.params.write_raw(g["ia"], hub.device_obj(g), 3, 2, b"\x01")
+    assert not [c for c in sim.sent("prop_write") if c["ia"] == g["ia"] and c["pid"] in (0x3A, 0x41, 0x42)]

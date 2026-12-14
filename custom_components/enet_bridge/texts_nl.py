@@ -99,6 +99,7 @@ TEXTS_NL: dict[str, str] = {
     "einmessen_fehler": "Inmeten: looptijd niet geschreven – {err}",
     "einmessen_nicht_lesbar": "{name}: huidige looptijd niet leesbaar ({err}) – inmeten niet gestart",
     "einmessen_alt_zurueck": "vorige looptijd {s} s hersteld",
+    "einmessen_fehler_danach": "Inmeten: nieuwe looptijd {s} s opgeslagen, daarna een fout – {err}",
     "einmessen_alt_offen": "vorige looptijd {s} s nog niet teruggeschreven, wordt bij de volgende start opnieuw geprobeerd",
     "einmessen_abgebrochen_offen": "Geannuleerd – vorige looptijd {s} s nog niet teruggeschreven, wordt bij de volgende start opnieuw geprobeerd",
     "einmessen_laeuft": "Inmeten loopt al",

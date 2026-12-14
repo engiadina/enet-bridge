@@ -413,12 +413,12 @@ class Hub:
         to the 1 % transmit time itself, so bulk reads (link tables) take minutes."""
         return self.definitions.get(enet_device.get("typ", ""), {}).get("name", "").endswith(" REG")
 
-    def _frame_properties(self, ia: str) -> list[tuple[int, int, bytes]]:
-        """Device properties the eNet Server writes in every parameter frame, with their current setting (stored
-        value, otherwise the factory value): repeater mode (PID 0x3A), manual commissioning (0x41), acknowledgement
-        timeout (0x42) – only those in the type's catalogue entry. Writing fixed factory values instead switched a
-        repeater off again with every changed setting; the blind control button 5491 has no repeater mode at all
-        (server middleware 2.40: KnxRfUserObject1Properties)."""
+    async def _frame_properties(self, ia: str) -> list[tuple[int, int, bytes]]:
+        """Device properties the eNet Server writes in every parameter frame, with their current setting: repeater
+        mode (PID 0x3A), manual commissioning (0x41), acknowledgement timeout (0x42) – only those in the type's
+        catalogue entry (the blind control button 5491 has no repeater mode; server middleware 2.40:
+        KnxRfUserObject1Properties). A value not in the cache is read from the device first; one that cannot be read
+        is left out of the frame – never a factory value, which would switch a configured repeater off (HACS review)."""
         g = next((g for g in self.installation["geraete"] if g["ia"] == ia), None)
         if g is None:
             return []
@@ -430,9 +430,15 @@ class Hub:
             value = self.params.raw_(g["sn"], p)
             if value is None or len(value) != p.length:
                 try:
-                    value = p.encode(p.d["typ"]["standard"])
-                except (KeyError, TypeError, ValueError):
+                    r = await self.bridge.request("prop_read", ia=ia, obj=p.d["obj"], pid=p.d["pid"],
+                                                  start=p.d["start"], count=p.d["anzahl"])
+                except BridgeError as err:
+                    _LOGGER.info("%s: %s not readable (%s) – left out of the parameter frame", g["name"], p.id, err)
                     continue
+                value = bytes.fromhex(r.get("value", ""))[: p.length]
+                if len(value) != p.length:
+                    continue
+                self.params.values_.setdefault(g["sn"], {})[p.key] = value.hex()
             out.append((p.d["obj"], p.d["pid"], value))
         return sorted(out, key=lambda t: t[1])
 

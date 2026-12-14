@@ -188,6 +188,8 @@ TEXTS: dict[str, tuple[str, str]] = {
     "einmessen_nicht_lesbar": ("{name}: aktuelle Fahrzeit nicht lesbar ({err}) – Einmessen nicht gestartet",
                                "{name}: current travel time not readable ({err}) – measuring not started"),
     "einmessen_alt_zurueck": ("alte Fahrzeit {s} s wiederhergestellt", "previous travel time {s} s restored"),
+    "einmessen_fehler_danach": ("Einmessen: neue Fahrzeit {s} s gespeichert, danach Fehler – {err}",
+                                "Measuring: new travel time {s} s stored, then an error – {err}"),
     "einmessen_alt_offen": ("alte Fahrzeit {s} s noch nicht zurückgeschrieben, wird beim nächsten Start erneut versucht",
                             "previous travel time {s} s not written back yet, tried again at the next start"),
     "einmessen_abgebrochen_offen": ("Abgebrochen – alte Fahrzeit {s} s noch nicht zurückgeschrieben, wird beim nächsten Start erneut versucht",
