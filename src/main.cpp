@@ -42,7 +42,7 @@
 #include "esp_efuse.h"
 #endif
 
-static const char* kFwVersion = "0.8.39";
+static const char* kFwVersion = "0.8.43";
 static const int kProtoVersion = 1;
 #if defined(ENET_BOARD_ZWA2)
 static const char* kNoRadio = "Funkmodem (ZG23) nicht erkannt";
@@ -336,7 +336,7 @@ class BridgeIo : public enet::Io {
       d["value"] = hx;
     }
     if (!ok) {
-      d["err"] = rc < 0 ? "timeout" : "nack";
+      d["err"] = rc == enet::kRcBudget ? "budget" : rc < 0 ? "timeout" : "nack";
       if (rc >= 0) d["rc"] = rc;
     }
     emit(d);
@@ -369,7 +369,7 @@ class BridgeIo : public enet::Io {
       d["value"] = hx;
     }
     if (!ok) {
-      d["err"] = rc < 0 ? "timeout" : "nack";
+      d["err"] = rc == enet::kRcBudget ? "budget" : rc < 0 ? "timeout" : "nack";
       if (rc > 0 && kind != enet::JobKind::PROP_READ && kind != enet::JobKind::PROP_WRITE) d["rc"] = rc;
     }
     emit(d);
@@ -635,6 +635,7 @@ static void printStats(uint32_t id) {
   d["overflow"] = statOverflow;
   d["tx"] = statTx;
   d["tx_busy"] = statTxBusy;
+  d["airtime_ms"] = server.budget().usedMs(millis());  // transmit time of the last hour (limit 36000 = 1 %)
   if (radio.noise().ready()) {
     d["noise_dbm"] = roundf(radio.noise().floorDb() * 10) / 10;
     d["busy_pct"] = roundf(radio.noise().busyShare() * 1000) / 10;
@@ -1076,8 +1077,11 @@ static void handleJson(const char* line) {
     size_t n = parseHex(in["frame"] | "", frame, sizeof(frame));
     if (!n || n < 16) return replyErr(id, "bad_args", "frame (hex, ohne CRC)");
     if (!radioOk) return replyErr(id, "no_radio", kNoRadio);
+    // raw telegrams of the host (pairing, transmitter programming): background work within the 1 % budget
+    if (!server.budget().allows(millis(), n, false))
+      return replyErr(id, "budget", "Sendezeit der letzten Stunde aufgebraucht (1 %)");
     frame[15] = (uint8_t)((frame[15] & 0xF1) | nextLfn() << 1);
-    sendTelegram(frame, n);
+    if (sendTelegram(frame, n)) server.budget().add(millis(), n);
     replyOk(id);
   } else if (!strcmp(cmd, "diag")) {
     replyOk(id);

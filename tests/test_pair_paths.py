@@ -216,3 +216,51 @@ def test_installations_paired_before_are_corrected() -> None:
     assert len(set(_own_objects(installation["geraete"][0]))) == 8
     assert _own_objects(installation["geraete"][1]) == [(3, 0), (4, 26), (5, 52), (6, 78)]
     assert pair.fix_variant_channels(DEFINITIONS, installation) == []  # nothing left to do
+
+
+async def test_paired_device_counts_as_checked(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    """After deleting foreign links only factory entries are left: no second complete read after the reload."""
+    hub = setup_integration.runtime_data
+    g = {"name": "New", "ia": "0.0.40", "sn": NEW_SN, "typ": "DVT_SA1M",
+         "kanaele": pair._type_data(hub, "DVT_SA1M")[2]}
+    hub.installation["geraete"].append(g)
+    obj = g["kanaele"][0]["obj"]
+    sim.links[("0.0.40", obj)] = {1: ["01" + NEW_SN + "0001" + "0001"]}
+    assert await pair._delete_foreign_links(hub, g) == []
+    assert g["links"]["geprueft"] and g["links"]["auffaellig"] == []
+
+
+async def test_not_checked_when_tables_unreadable(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    hub = setup_integration.runtime_data
+    g = {"name": "New", "ia": "0.0.40", "sn": NEW_SN, "typ": "DVT_SA1M",
+         "kanaele": pair._type_data(hub, "DVT_SA1M")[2]}
+    assert await pair._delete_foreign_links(hub, g)  # no link table in the simulator: not readable
+    assert "links" not in g
+
+
+async def test_slow_device_skips_foreign_links(hass: HomeAssistant, setup_integration, sim: BridgeSim,
+                                               monkeypatch: pytest.MonkeyPatch) -> None:
+    """DIN-rail actuator behind a receiver module (2–3 s per link entry): pairing does not read all tables."""
+    from custom_components.enet_bridge import check
+    monkeypatch.setattr(check, "SLOW_ENTRY_S", -1)  # every answer counts as slow
+    hub = setup_integration.runtime_data
+    g = {"name": "New", "ia": "0.0.40", "sn": NEW_SN, "typ": "DVT_SA1M",
+         "kanaele": pair._type_data(hub, "DVT_SA1M")[2]}
+    obj = g["kanaele"][0]["obj"]
+    sim.links[("0.0.40", obj)] = {1: ["01" + NEW_SN + "0001" + "0001"]}
+    assert await pair._delete_foreign_links(hub, g) == []
+    assert g["langsam"] is True and "links" not in g
+    assert len([c for c in sim.sent("fp_read") if c["ia"] == "0.0.40"]) == 1
+
+
+async def test_din_rail_pairing_saves_answers(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    """DIN-rail actuator (behind a receiver module, 1 % transmit time): no link tables, settings not read back."""
+    hub = setup_integration.runtime_data
+    sim.devices.append(Device(NEW_SN, DA4R))
+    g = await pair.add(hub, "DIN dimmer")
+    assert hub.din_rail(g) and g["langsam"] is True and "links" not in g
+    assert not [c for c in sim.sent("fp_read") if c["ia"] == g["ia"] and c.get("pid") == 63]
+    written = {(c["obj"], c["start"]) for c in sim.sent("prop_write") if c["ia"] == g["ia"] and c["pid"] == 79}
+    read_back = {(c["obj"], c["start"]) for c in sim.sent("prop_read") if c["ia"] == g["ia"] and c["pid"] == 79}
+    assert written and not (written & read_back)
+    assert hub.params.values_[NEW_SN]  # cache filled from the written values

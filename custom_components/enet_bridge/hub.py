@@ -408,6 +408,11 @@ class Hub:
             z.on, z.percent, z.known = True, percent_, True
             async_dispatcher_send(self.hass, self.signal(f"state_{k.key}"))
 
+    def din_rail(self, enet_device: dict[str, Any]) -> bool:
+        """DIN-rail device (catalogue "… Modul REG", 54xx with R): reached over a receiver module 5452 00; it keeps
+        to the 1 % transmit time itself, so bulk reads (link tables) take minutes."""
+        return self.definitions.get(enet_device.get("typ", ""), {}).get("name", "").endswith(" REG")
+
     def _frame_properties(self, ia: str) -> list[tuple[int, int, bytes]]:
         """Device properties the eNet Server writes in every parameter frame, with their current setting (stored
         value, otherwise the factory value): repeater mode (PID 0x3A), manual commissioning (0x41), acknowledgement

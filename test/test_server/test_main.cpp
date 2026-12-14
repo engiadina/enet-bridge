@@ -305,6 +305,85 @@ void test_busy_channel_keeps_try() {
   TEST_ASSERT_EQUAL_STRING("#7 0004 h2 set ok rc0 t1", io.results[0].c_str());
 }
 
+void test_slow_actuator() {
+  FakeIo io;
+  enet::Server s(io);
+  s.setConfig(testanlageConfig());
+  const uint8_t on = 1, off = 0;
+  // answers only 350 ms after the 4th attempt (DIN-rail actuator behind a receiver module)
+  s.queueSet(0x0004, 2, &on, 1, enet::Origin::HOST, 1);
+  s.tick(0);
+  s.tick(400);
+  s.tick(950);
+  s.tick(1650);
+  TEST_ASSERT_EQUAL(4, io.tx.size());
+  feed(s, kAckStylos, 2000);
+  TEST_ASSERT_EQUAL_STRING("#1 0004 h2 set ok rc0 t4", io.results[0].c_str());
+  TEST_ASSERT_TRUE(s.slow(0x0004));
+  // next command: first attempt waits 4 s
+  s.queueSet(0x0004, 2, &off, 1, enet::Origin::HOST, 2);
+  s.tick(3000);
+  s.tick(6999);
+  TEST_ASSERT_EQUAL(5, io.tx.size());
+  s.tick(7000);
+  TEST_ASSERT_EQUAL(6, io.tx.size());
+  // a quick answer: fast again, the next command repeats after 400 ms
+  feed(s, kAckStylos, 7050);
+  TEST_ASSERT_FALSE(s.slow(0x0004));
+  s.queueSet(0x0004, 2, &on, 1, enet::Origin::HOST, 3);
+  s.tick(8000);
+  s.tick(8400);
+  TEST_ASSERT_EQUAL(8, io.tx.size());
+}
+
+void test_quick_answer_stays_fast() {
+  FakeIo io;
+  enet::Server s(io);
+  s.setConfig(testanlageConfig());
+  const uint8_t on = 1;
+  s.queueSet(0x0004, 2, &on, 1, enet::Origin::HOST, 1);
+  s.tick(0);
+  s.tick(400);           // lost first attempt (interference)
+  feed(s, kAckStylos, 450);  // answer 50 ms after the repetition
+  TEST_ASSERT_FALSE(s.slow(0x0004));
+}
+
+void test_airtime() {
+  // 22-byte telegram (switch command): 2 blocks → 9 + 3 + 2 × 26 chip bytes = 64 → 15.6 ms
+  TEST_ASSERT_EQUAL(15625, enet::airtimeUs(22));
+  TEST_ASSERT_EQUAL(0, enet::airtimeUs(5));
+  enet::AirtimeBudget b;
+  TEST_ASSERT_EQUAL(0, b.usedMs(0));
+  for (int i = 0; i < 64; ++i) b.add(1000, 22);  // 64 × 15.625 ms = 1000 ms
+  TEST_ASSERT_EQUAL(1000, b.usedMs(1000));
+  TEST_ASSERT_EQUAL(1000, b.usedMs(59 * 60000));  // still within the hour
+  TEST_ASSERT_EQUAL(0, b.usedMs(61 * 60000));     // an hour later: gone
+  // background stops 6 s before the limit, operations may use the reserve
+  enet::AirtimeBudget full;
+  for (int i = 0; i < 64 * 30; ++i) full.add(0, 22);  // 30 s
+  TEST_ASSERT_FALSE(full.allows(0, 22, false));
+  TEST_ASSERT_TRUE(full.allows(0, 22, true));
+  for (int i = 0; i < 64 * 6; ++i) full.add(0, 22);   // 36 s
+  TEST_ASSERT_FALSE(full.allows(0, 22, true));
+}
+
+void test_budget_refuses_background_jobs() {
+  FakeIo io;
+  enet::Server s(io);
+  s.setConfig(testanlageConfig());
+  for (int i = 0; i < 64 * 30; ++i) s.budget().add(0, 22);  // 30 s used: only operations
+  TEST_ASSERT_TRUE(s.queueProp(enet::JobKind::PROP_READ, 0x0005, 3, 0x4F, 0x10F, 1, nullptr, 0, 11));
+  s.tick(0);
+  TEST_ASSERT_EQUAL(0, io.tx.size());
+  TEST_ASSERT_EQUAL(1, io.props.size());
+  TEST_ASSERT_EQUAL_STRING("#11 0005 3/79@271 fehler rc-2 t1 ", io.props[0].c_str());
+  // switching still works (reserve)
+  const uint8_t on = 1;
+  s.queueSet(0x0004, 2, &on, 1, enet::Origin::HOST, 12);
+  s.tick(10);
+  TEST_ASSERT_EQUAL(1, io.tx.size());
+}
+
 // Response of an actuator 0.0.5 (under domain) to A_PropertyValue_Read
 static void feedPropResp(enet::Server& s, uint16_t src, uint8_t obj, uint8_t pid, uint16_t start, uint8_t count,
                          const char* valHex, uint32_t now) {
@@ -697,6 +776,10 @@ int main() {
   RUN_TEST(test_key_kinds_and_lookup);
   RUN_TEST(test_real_server_reported);
   RUN_TEST(test_busy_channel_keeps_try);
+  RUN_TEST(test_slow_actuator);
+  RUN_TEST(test_airtime);
+  RUN_TEST(test_budget_refuses_background_jobs);
+  RUN_TEST(test_quick_answer_stays_fast);
   RUN_TEST(test_prop_read_write);
   RUN_TEST(test_link_table);
   RUN_TEST(test_scene_call_group);

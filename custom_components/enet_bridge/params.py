@@ -397,6 +397,14 @@ class ParamStore:
         self.values_ = (await self._store.async_load()) or {}
         self.pending = (await self._pending_store.async_load()) or {}
 
+    async def remember(self, sn: str, values: list[tuple[Param, bytes]]) -> None:
+        """Values just written to the device (pairing): into the cache without reading them back."""
+        cache = self.values_.setdefault(sn, {})
+        for p, data in values:
+            cache[p.key] = data[: p.length].hex()
+        await self._store.async_save(self.values_)
+        async_dispatcher_send(self.hass, self.signal, sn)
+
     def raw_(self, sn: str, p: Param) -> bytes | None:
         """Noted (not yet written) value first, otherwise the value read from the device."""
         h = self.pending.get(sn, {}).get(p.key) or self.values_.get(sn, {}).get(p.key)

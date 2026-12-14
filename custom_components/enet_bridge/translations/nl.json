@@ -214,6 +214,9 @@
       "frequenzkorrektur": {
         "name": "Frequentiecorrectie"
       },
+      "sendezeit": {
+        "name": "Radiozendtijd (afgelopen uur)"
+      },
       "programmierung": {
         "name": "Programmering",
         "state": {

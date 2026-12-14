@@ -214,6 +214,9 @@
       "frequenzkorrektur": {
         "name": "Frequenzkorrektur"
       },
+      "sendezeit": {
+        "name": "Funk-Sendezeit (letzte Stunde)"
+      },
       "programmierung": {
         "name": "Programmierung",
         "state": {

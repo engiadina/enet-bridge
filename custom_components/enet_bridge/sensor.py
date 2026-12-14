@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.const import (LIGHT_LUX, SIGNAL_STRENGTH_DECIBELS_MILLIWATT, EntityCategory,
+from homeassistant.const import (LIGHT_LUX, PERCENTAGE, SIGNAL_STRENGTH_DECIBELS_MILLIWATT, EntityCategory,
                                  UnitOfApparentPower, UnitOfElectricCurrent, UnitOfElectricPotential, UnitOfEnergy,
                                  UnitOfPower, UnitOfReactivePower, UnitOfTime)
 from homeassistant.core import HomeAssistant, callback
@@ -15,6 +15,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import EnetConfigEntry, _part_info, bridge_info, channel_info, device_info_for
+from .bridge import BridgeError
 from .calibration import calibration
 from .measurements import KIND_MOTION, KIND_ENERGY, VALUES
 from .const import DOMAIN, SENSOR_TYPES
@@ -23,6 +24,7 @@ from .visibility import filtered
 
 # Commands go through the bridge, which queues and repeats them itself: no limit here (like before)
 PARALLEL_UPDATES = 0
+SCAN_INTERVAL = timedelta(seconds=60)  # Airtime: transmit time of the last hour
 
 
 @filtered
@@ -39,7 +41,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnetConfigEntry,
     entities += [MeasuredValue(hub, g, k, "helligkeit") for g, k in hub.measurements.channels_(KIND_MOTION)]
     # exist only while measuring (visibility.py)
     entities += [cls(hub, k) for k in hub.blinds for cls in (Measuring, MeasuringTime)]
-    entities += [Programming(hub)]
+    entities += [Programming(hub), Airtime(hub)]
     async_add_entities(entities)
 
     # Frequency correction only for CC1101 bridges (they report freq_offset); a ZWA-2 needs none (measured: as
@@ -280,6 +282,41 @@ class ParamText(EnetParamEntity, SensorEntity):
         from .params import choice
         w = self.value
         return None if w is None else choice(w, self.param.id)
+
+
+class Airtime(EnetEntity, SensorEntity):
+    """Radio transmit time of the bridge in the last hour, in % – the 868 MHz band allows 1 % (36 s per hour). Above
+    0.83 % the bridge holds back background work (status polls, reading settings, link checks); switching and
+    scenes keep a reserve. Firmware 0.8.43 or later."""
+
+    _attr_translation_key = "sendezeit"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 2
+    _attr_should_poll = True
+
+    def __init__(self, hub) -> None:
+        super().__init__(hub)
+        self._attr_unique_id = f"{hub.entry_id}_sendezeit"
+        self._attr_device_info = bridge_info(hub)
+        self._ms: int | None = None
+
+    async def async_update(self) -> None:
+        try:
+            stats = await self.hub.bridge.command("stats")
+        except BridgeError:
+            return
+        self.hub.bridge.info["stats"] = stats
+        self._ms = stats.get("airtime_ms")
+
+    @property
+    def native_value(self):
+        return None if self._ms is None else round(self._ms / 36000, 3)  # 36 000 ms = 1 % of an hour
+
+    @property
+    def extra_state_attributes(self):
+        return {"sendezeit_s": None if self._ms is None else round(self._ms / 1000, 1), "grenze_s": 36}
 
 
 class FrequencyCorrection(EnetEntity, SensorEntity):

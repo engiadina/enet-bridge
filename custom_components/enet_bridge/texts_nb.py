@@ -169,6 +169,7 @@ TEXTS_NB: dict[str, str] = {
     "mithoeren_sendet_nicht": "«Bare lytte» er på – broen sender ikke",
     "keine_antwort_auf": "ingen svar på {cmd}",
     "kein_ergebnis": "ikke noe resultat for {cmd}",
+    "sendezeit_erschoepft": "sendetid for siste time brukt opp (1 % tillatt) – prøv igjen senere",
     "config_unbestaetigt": "Konfigurasjonen er ikke bekreftet",
     "keine_szenennummer": "ingen ledige scenenumre igjen i disse aktuatorene",
     "szenenspeicher_voll": "ingen ledige scenenumre igjen (aktuatorenes sceneminne er fullt)",
