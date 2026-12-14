@@ -11,6 +11,10 @@ restores them afterwards); every step is announced in the device's activity list
 travel time – so for the measurement it is set to the maximum first. Each "Position reached" sends stop. At the end the
 values are written and the blind moves back to the top, as with the manual procedure. Cancelling stops the blind and
 writes the previous travel time back. The state lives in hass.data, so it survives the reloads that switch the page.
+
+The previous travel time is read from the actuator before anything is written (no start if that fails) and stored
+with the installation (STORE): it is written back on cancel, when finishing fails, and – after Home Assistant was
+restarted in the middle of a measurement – at the next start (restore_interrupted).
 """
 from __future__ import annotations
 
@@ -33,6 +37,7 @@ _LOGGER = logging.getLogger(__name__)
 MAX_TRAVEL_S = 600  # catalogue maximum of MUDT
 IDLE, TO_TOP, DOWN, SLATS = "bereit", "nach_oben", "ab", "lamellen"
 SHUTTER, BLINDS, MARQUEE = "SHUTTER", "BLINDS", "MARQUEE"
+STORE = "einmessen_alt"  # installation: blind key → travel time (s) before an unfinished measurement
 
 
 class Calibration:
@@ -125,13 +130,26 @@ class Calibration:
         grp, p = self._param("MUDT")
         if p is None:
             raise BridgeError("bad_args", tr("einmessen_kein_parameter", name=g["name"]))
+        # the travel time as it is in the actuator now – not the cached value; no start without it
+        try:
+            read = await self.hub.params.read(g["ia"], g["sn"], [p])
+        except BridgeError as err:
+            raise BridgeError("unreadable", tr("einmessen_nicht_lesbar", name=g["name"], err=err)) from err
         value = self.hub.params.value(g["sn"], p)
-        self.old = int(value) if isinstance(value, (int, float)) and value > 0 else None
+        if not read or not isinstance(value, (int, float)) or value <= 0:
+            raise BridgeError("unreadable", tr("einmessen_nicht_lesbar", name=g["name"], err="–"))
+        self.old = int(value)
+        self.hub.installation.setdefault(STORE, {})[self.channel.key] = self.old
+        await self.hub.save_installation()
         grp, mode = self._param("OPMODE")
         self.mode = (self.hub.params.value(g["sn"], mode) if mode is not None else None) or SHUTTER
         self.down = None
-        await self._write("MUDT", MAX_TRAVEL_S)
-        await self._move("up")
+        try:
+            await self._write("MUDT", MAX_TRAVEL_S)
+            await self._move("up")
+        except BridgeError:
+            await self._restore()
+            raise
         self.step = TO_TOP
         self._switch_page(self._t("einmessen_schritt_oben"))
 
@@ -163,11 +181,15 @@ class Calibration:
             self._t("einmessen_fertig_lamellen", s=seconds, l=f"{slats:.1f}")
         try:
             await self._write("MUDT", seconds)
+            self._forget()  # the new travel time is in the actuator: nothing to restore any more
+            await self.hub.save_installation()
             if slats is not None:
                 await self._write("MSMT", round(slats * 1000))
             await self._move("up")  # like the manual procedure: back to the top end position
         except BridgeError as err:
-            text = tr("einmessen_fehler", err=err)
+            restored = await self._restore()
+            text = tr("einmessen_fehler", err=err) + " – " + (
+                tr("einmessen_alt_zurueck", s=self.old) if restored else tr("einmessen_alt_offen", s=self.old))
             raise
         finally:
             self.step = IDLE
@@ -178,13 +200,53 @@ class Calibration:
     async def cancel(self) -> None:
         if not self.running:
             return
+        restored = False
         try:
             await self._move("stop")
-            if self.old is not None:
-                await self._write("MUDT", self.old)
         finally:
+            restored = await self._restore()
             self.step = IDLE
-            self._switch_page(tr("einmessen_abgebrochen"))
+            self._switch_page(tr("einmessen_abgebrochen") if restored
+                              else tr("einmessen_abgebrochen_offen", s=self.stored()))
+
+    def stored(self) -> int | None:
+        return self.hub.installation.get(STORE, {}).get(self.channel.key)
+
+    def _forget(self) -> None:
+        self.hub.installation.get(STORE, {}).pop(self.channel.key, None)
+
+    async def _restore(self) -> bool:
+        """Write the stored travel time back; True if done (or nothing to do). On failure it stays stored and is
+        tried again at the next start."""
+        old = self.stored()
+        if old is None:
+            return True
+        try:
+            await self._write("MUDT", old)
+        except BridgeError as err:
+            _LOGGER.warning("%s: previous travel time %d s not restored: %s", self.channel.enet_device["name"], old,
+                            err)
+            return False
+        self._forget()
+        await self.hub.save_installation()
+        return True
+
+
+async def restore_interrupted(hub: Hub) -> None:
+    """After a restart: write back travel times of measurements that did not finish (Home Assistant stopped in the
+    middle). Measurements still running (state in hass.data, e.g. across the page-switch reload) are left alone."""
+    for key in list(hub.installation.get(STORE, {})):
+        channel = next((k for k in hub.blinds if k.key == key), None)
+        if channel is None:
+            hub.installation[STORE].pop(key, None)  # blind no longer in the installation
+            await hub.save_installation()
+            continue
+        c = calibration(hub, channel)
+        if c.running:
+            continue
+        if await c._restore():
+            _LOGGER.info("%s: travel time of an interrupted measurement restored (%d s)",
+                         channel.enet_device["name"], c.old or 0)
 
 
 def calibration(hub: Hub, channel: Channel) -> Calibration:
