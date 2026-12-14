@@ -320,19 +320,19 @@ void test_slow_actuator() {
   feed(s, kAckStylos, 2000);
   TEST_ASSERT_EQUAL_STRING("#1 0004 h2 set ok rc0 t4", io.results[0].c_str());
   TEST_ASSERT_TRUE(s.slow(0x0004));
-  // next command: first attempt waits 1.2 s
+  // next command: first attempt waits 3 s
   s.queueSet(0x0004, 2, &off, 1, enet::Origin::HOST, 2);
   s.tick(3000);
-  s.tick(4199);
+  s.tick(5999);
   TEST_ASSERT_EQUAL(5, io.tx.size());
-  s.tick(4200);
+  s.tick(6000);
   TEST_ASSERT_EQUAL(6, io.tx.size());
   // a quick answer: fast again, the next command repeats after 400 ms
-  feed(s, kAckStylos, 4250);
+  feed(s, kAckStylos, 6050);
   TEST_ASSERT_FALSE(s.slow(0x0004));
   s.queueSet(0x0004, 2, &on, 1, enet::Origin::HOST, 3);
-  s.tick(5000);
-  s.tick(5400);
+  s.tick(7000);
+  s.tick(7400);
   TEST_ASSERT_EQUAL(8, io.tx.size());
 }
 
