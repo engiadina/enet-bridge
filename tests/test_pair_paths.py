@@ -160,6 +160,30 @@ async def test_dimmer_channels_keep_their_objects(hass: HomeAssistant, setup_int
     assert _own_objects(g) == [catalogue[k["nr"]] for k in g["kanaele"]] and len(g["kanaele"]) == 4
 
 
+SJA1 = "ffff52120245"  # blind control button 5491 (System 2000 insert)
+
+
+async def test_frame_preparation_rejected(hass: HomeAssistant, setup_integration, sim: BridgeSim,
+                                          caplog: pytest.LogCaptureFixture) -> None:
+    """The 5491 (firmware 4.0.3) rejects obj 4 PID 0x3A: settings and travel time are written anyway (office
+    2026-12-14; before, the whole parameter frame was aborted)."""
+    hub = setup_integration.runtime_data
+    sim.nack_props.add((4, 0x3A))
+    sim.devices.append(Device(NEW_SN, SJA1))
+    g = await pair.add(hub, "Blind button")
+    assert g["typ"] == "DVT_SJA1"
+    assert (g["ia"], 3, 79, 280) in sim.values  # travel time (MUDT)
+    assert (g["ia"], 4, 0x41, 1) in sim.values  # the steps after the rejected one
+    assert "travel time channel 1 not written" not in caplog.text and "obj 4" not in caplog.text
+
+
+async def test_frame_preparation_other_errors_abort(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    hub = setup_integration.runtime_data
+    sim.silent.add("0.0.4")
+    with pytest.raises(BridgeError):
+        await hub.params._pw_optional("0.0.4", 4, 0x3A, b"\x00")
+
+
 def test_installations_paired_before_are_corrected() -> None:
     """Channels as stored by 0.16.13 (diagnostics of issue #43) get their objects back from the catalogue."""
     from .conftest import DEFINITIONS
