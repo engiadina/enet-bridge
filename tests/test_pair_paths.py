@@ -212,3 +212,16 @@ async def test_slow_device_skips_foreign_links(hass: HomeAssistant, setup_integr
     assert await pair._delete_foreign_links(hub, g) == []
     assert g["langsam"] is True and "links" not in g
     assert len([c for c in sim.sent("fp_read") if c["ia"] == "0.0.40"]) == 1
+
+
+async def test_din_rail_pairing_saves_answers(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    """DIN-rail actuator (behind a receiver module, 1 % transmit time): no link tables, settings not read back."""
+    hub = setup_integration.runtime_data
+    sim.devices.append(Device(NEW_SN, DA4R))
+    g = await pair.add(hub, "DIN dimmer")
+    assert hub.din_rail(g) and g["langsam"] is True and "links" not in g
+    assert not [c for c in sim.sent("fp_read") if c["ia"] == g["ia"] and c.get("pid") == 63]
+    written = {(c["obj"], c["start"]) for c in sim.sent("prop_write") if c["ia"] == g["ia"] and c["pid"] == 79}
+    read_back = {(c["obj"], c["start"]) for c in sim.sent("prop_read") if c["ia"] == g["ia"] and c["pid"] == 79}
+    assert written and not (written & read_back)
+    assert hub.params.values_[NEW_SN]  # cache filled from the written values

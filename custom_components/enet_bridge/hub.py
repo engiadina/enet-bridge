@@ -403,6 +403,11 @@ class Hub:
             z.on, z.percent, z.known = True, percent_, True
             async_dispatcher_send(self.hass, self.signal(f"state_{k.key}"))
 
+    def din_rail(self, enet_device: dict[str, Any]) -> bool:
+        """DIN-rail device (catalogue "… Modul REG", 54xx with R): reached over a receiver module 5452 00; it keeps
+        to the 1 % transmit time itself, so bulk reads (link tables) take minutes."""
+        return self.definitions.get(enet_device.get("typ", ""), {}).get("name", "").endswith(" REG")
+
     def device_obj(self, enet_device: dict[str, Any]) -> int:
         """Device object (timestamp when programming): from the device definitions, otherwise 4."""
         return self.definitions.get(enet_device.get("typ", ""), {}).get("geraet_obj") or 4

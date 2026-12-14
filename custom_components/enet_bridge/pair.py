@@ -468,11 +468,20 @@ async def _initialize(hub: Hub, g: dict[str, Any], known: bool) -> list[str]:
         image.append((p, data))
     purpose = tr("zweck_einlernen")
     errors = await hub.params.write_image(g["ia"], hub.device_obj(g), image, purpose) if image else []
-    if not known:
+    if not known and hub.din_rail(g):
+        # DIN-rail actuator behind a receiver module: every answer costs its 1 % transmit time (it then answers only
+        # every 2.5–3 s); a device in factory state has no foreign links anyway – checked on request ("Read links")
+        g["langsam"] = True
+        _LOGGER.info("%s: DIN-rail device, links not read during pairing", g["name"])
+    elif not known:
         errors += await _delete_foreign_links(hub, g)
-    # refresh the cache (settings entities after the reload)
-    with contextlib.suppress(BridgeError):
-        await hub.params.read(g["ia"], g["sn"], [p for p in (q for q, _ in image) if p.usable])
+    # cache for the settings entities after the reload: what was just written, without reading it back (saves an
+    # answer per parameter block); read only if writing failed
+    if errors:
+        with contextlib.suppress(BridgeError):
+            await hub.params.read(g["ia"], g["sn"], [p for p in (q for q, _ in image) if p.usable])
+    else:
+        await hub.params.remember(g["sn"], [(p, data) for p, data in image if p.usable])
     _LOGGER.info("%s: %s written after pairing (%d parameters)%s", g["name"],
                  "stored settings" if known else "factory settings", len(image),
                  f", errors: {'; '.join(errors)}" if errors else "")
