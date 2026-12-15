@@ -89,6 +89,18 @@ class SceneManager:
             await self._save()
         else:
             self.scenes = [scene_from_store(d) for d in data_]
+            if self._drop_stale_values():  # removing a device used to leave its scene values behind
+                await self._save()
+
+    def _drop_stale_values(self) -> bool:
+        """Scene values only for members: a value left from a removed device would otherwise be applied by the
+        correction after a call to the next device paired at the same address (2026-12-15)."""
+        changed = False
+        for s in self.scenes:
+            values_ = {k: v for k, v in s.values_.items() if k in s.members}
+            if values_ != s.values_:
+                s.values_, changed = values_, True
+        return changed
 
     async def _save(self) -> None:
         await self._store.async_save([scene_to_store(s) for s in self.scenes])
@@ -321,6 +333,8 @@ class SceneManager:
         """Remove a device from all scenes (after removing the device; its links were deleted with it)."""
         for s in self.scenes:
             s.members = [m for m in s.members if not m.startswith(f"{ia}/")]
+            s.open_items = [m for m in s.open_items if not m.startswith(f"{ia}/")]
+        self._drop_stale_values()
         await self._save()
 
     async def restore_values(self, ia: str) -> list[str]:

@@ -123,3 +123,21 @@ async def test_status_after_the_call(hass: HomeAssistant, setup_integration, sim
     polls = len(sim.sent("poll"))
     await hass.services.async_call("scene", "turn_on", {ATTR_ENTITY_ID: entity_id}, blocking=True)
     await wait_for(hass, lambda: len(sim.sent("poll")) >= polls + 2, "status polls after the scene")
+
+
+async def test_removed_device_leaves_no_scene_values(hass: HomeAssistant, setup_integration) -> None:
+    """A value left from a removed device would be applied to the next device paired at its address."""
+    from custom_components.enet_bridge.scenes import SceneDef
+
+    manager = setup_integration.runtime_data.scenes
+    s = SceneDef(name="Office on", nr=1, ga=102, ga_status=103, art="ha", ha_id="1",
+                 members=["0.0.4/1", "0.0.9/1"], values_={"0.0.4/1": 255, "0.0.9/1": 255}, open_items=["0.0.9/1"])
+    manager.scenes.append(s)
+    await manager.remove_member("0.0.9")
+    assert s.members == ["0.0.4/1"] and s.values_ == {"0.0.4/1": 255} and s.open_items == []
+
+    s.values_["0.0.8/1"] = 0  # store written by an older version
+    await manager._save()
+    await manager.laden()
+    loaded = next(x for x in manager.scenes if x.name == "Office on")
+    assert loaded.values_ == {"0.0.4/1": 255}
