@@ -249,10 +249,8 @@ TEXTS: dict[str, tuple[str, str]] = {
                                  "reagiert die Szene weiter)",
                                  "– eNet part of scene {name} removed, but not reachable: {geraete} (the scene "
                                  "still works there)"),
-    "akt_szenen_uebernommen": ("– als Home-Assistant-Szenen übernommen (Einstellungen → Automationen & Szenen → "
-                               "Szenen): {namen}",
-                               "– taken over as Home Assistant scenes (Settings → Automations & scenes → Scenes): "
-                               "{namen}"),
+    "akt_szene_enet_uebernommen": ("– bestehende eNet-Szene als eNet-Teil übernommen (ohne Funkverkehr)",
+                                   "– existing eNet scene taken over as eNet part (no radio traffic)"),
     # --- Configure dialogs -----------------------------------------------------------------------------
     "unbekannt": ("unbekannt", "unknown"),
     "ungetestet_zusatz": ("{modell} (ungetestet)", "{modell} (untested)"),

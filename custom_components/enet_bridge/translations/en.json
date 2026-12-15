@@ -318,6 +318,16 @@
       "name": "Reconnect bridge",
       "description": "Reopens the serial port."
     },
+    "szene_als_yaml": {
+      "name": "Show scene as YAML",
+      "description": "Reads the values of eNet scenes from the actuators and returns them as YAML for the scene editor (empty: all eNet scenes and the scenes of the eNet Server import). Paste it in Settings → Automations & scenes → Scenes → Add scene → ⋮ → Edit in YAML and save: the new Home Assistant scene takes over the eNet scene, without radio traffic. Only reads, changes nothing.",
+      "fields": {
+        "entity_id": {
+          "name": "eNet scenes",
+          "description": "eNet scenes to show (empty: all)."
+        }
+      }
+    },
     "szene_anlegen": {
       "name": "Create eNet scene",
       "description": "Creates a KNX scene in the actuators (links for scene call and summary status). With 'learn', the current state of the lights becomes the scene values.",

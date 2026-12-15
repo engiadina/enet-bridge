@@ -143,8 +143,7 @@ TEXTS_NL: dict[str, str] = {
     "links_in_nicht_geloescht": "{name}: koppelingen in {wo} niet verwijderd",
     "akt_szene_entfernt_offen": ("– eNet-deel van scène {name} verwijderd, maar niet bereikbaar: {geraete} (daar "
                                  "werkt de scène nog)"),
-    "akt_szenen_uebernommen": ("– overgenomen als Home Assistant-scènes (Instellingen → Automatiseringen & scènes → "
-                               "Scènes): {namen}"),
+    "akt_szene_enet_uebernommen": "– bestaande eNet-scène overgenomen als eNet-deel (zonder radioverkeer)",
     # --- Configure dialogs -----------------------------------------------------------------------------
     "unbekannt": "onbekend",
     "ungetestet_zusatz": "{modell} (ongetest)",

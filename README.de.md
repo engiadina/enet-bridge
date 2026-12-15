@@ -275,6 +275,13 @@ Home-Assistant-Szenen umgewandelt werden sie nicht: Dafür müsste die Integrati
 eine Integration darf Ihre Konfigurationsdateien nicht verändern (Voraussetzung für HACS). Bis Version 0.18.0 hat die
 Integration sie umgewandelt; damals umgewandelte Szenen bleiben, wie sie sind.
 
+Selbst umwandeln: Die Aktion `enet_bridge.szene_als_yaml` aufrufen (*Entwicklerwerkzeuge → Aktionen*, wahlweise mit
+den Szenen-Entitäten; leer = alle, auch die Szenen aus dem Export). Sie liest die Werte aus den Aktoren und gibt jede
+Szene als YAML zurück. Unter *Einstellungen → Automationen & Szenen → Szenen → Szene hinzufügen → ⋮ → In YAML
+bearbeiten* einfügen und speichern, ohne Name, Lampen oder Werte zu ändern: Die neue Szene übernimmt die in den
+Aktoren gespeicherte eNet-Szene (ohne Funkverkehr, damit verknüpfte Tasten funktionieren weiter), die Szenen-Entität
+der Integration entfällt. Wer vor dem Speichern etwas ändert, bekommt einen eigenen eNet-Teil; die alte Szene bleibt.
+
 **Einlernen.** „+“ an der Integration → *Gerät hinzufügen* → Gerät in den Lernmodus versetzen (Mini-Aktoren:
 Taste am Gerät 4 s drücken). **Entfernen:** Gerät in Home Assistant löschen; es wird auf Werkszustand
 zurückgesetzt.

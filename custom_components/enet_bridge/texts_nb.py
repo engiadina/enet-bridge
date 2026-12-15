@@ -146,8 +146,7 @@ TEXTS_NB: dict[str, str] = {
     "links_in_nicht_geloescht": "{name}: koblinger i {wo} ikke slettet",
     "akt_szene_entfernt_offen": ("– eNet-delen av scenen {name} er fjernet, men ikke nåbar: {geraete} (der virker "
                                  "scenen fortsatt)"),
-    "akt_szenen_uebernommen": ("– overtatt som Home Assistant-scener (Innstillinger → Automasjoner og scener → "
-                               "Scener): {namen}"),
+    "akt_szene_enet_uebernommen": "– eksisterende eNet-scene overtatt som eNet-del (uten radiotrafikk)",
     # --- Configure dialogs -----------------------------------------------------------------------------
     "unbekannt": "ukjent",
     "ungetestet_zusatz": "{modell} (utestet)",

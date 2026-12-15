@@ -287,6 +287,13 @@ automatically: that would mean writing your `scenes.yaml`, and an integration mu
 files (a requirement for HACS). Up to version 0.18.0 the integration did convert them; scenes converted then stay as
 they are.
 
+To turn one into a Home Assistant scene yourself: call the action `enet_bridge.szene_als_yaml` (*Developer tools →
+Actions*, optionally with the scene entities; empty = all, including the scenes of the export). It reads the values
+from the actuators and returns each scene as YAML. In *Settings → Automations & scenes → Scenes → Add scene → ⋮ →
+Edit in YAML*, paste it and save without changing name, lights or values: the new scene takes over the eNet scene
+stored in the actuators (no radio traffic, buttons linked to it keep working), and the integration's scene entity
+goes. If you change something before saving, the new scene gets its own eNet part and the old one stays.
+
 **Pairing.** “+” on the integration → *Add device* → put the device into learn mode (Mini actuators: press the
 button on the device for 4 s). **Removing:** delete the device in Home Assistant; it is reset to factory state.
 

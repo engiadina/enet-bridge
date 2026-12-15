@@ -318,6 +318,16 @@
       "name": "Bridge verbinden",
       "description": "Öffnet den seriellen Port wieder."
     },
+    "szene_als_yaml": {
+      "name": "Szene als YAML anzeigen",
+      "description": "Liest die Werte von eNet-Szenen aus den Aktoren und gibt sie als YAML für den Szenen-Editor zurück (leer: alle eNet-Szenen und die Szenen aus dem eNet-Server-Import). In Einstellungen → Automationen & Szenen → Szenen → Szene hinzufügen → ⋮ → In YAML bearbeiten einfügen und speichern: Die neue Home-Assistant-Szene übernimmt die eNet-Szene, ohne Funkverkehr. Liest nur, ändert nichts.",
+      "fields": {
+        "entity_id": {
+          "name": "eNet-Szenen",
+          "description": "Anzuzeigende eNet-Szenen (leer: alle)."
+        }
+      }
+    },
     "szene_anlegen": {
       "name": "eNet-Szene anlegen",
       "description": "Legt eine KNX-Szene in den Aktoren an (Verknüpfungen für Szenenaufruf und Sammelstatus). Mit „Lernen“ wird der aktuelle Zustand der Lampen zu den Szenenwerten.",

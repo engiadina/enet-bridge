@@ -11,7 +11,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.enet_bridge.const import CONF_PORT, DOMAIN
 
 ACTIONS = {"release", "reconnect", "geraet_einlernen", "geraet_entfernen", "sender_programmieren",
-           "verknuepfungen_lesen", "szene_anlegen", "szene_loeschen"}
+           "verknuepfungen_lesen", "szene_anlegen", "szene_loeschen", "szene_als_yaml"}
 
 
 async def test_actions_registered_without_entry(hass: HomeAssistant) -> None:

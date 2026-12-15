@@ -7,6 +7,14 @@ verknuepfungen_lesen:
         device:
           integration: enet_bridge
           multiple: true
+szene_als_yaml:
+  fields:
+    entity_id:
+      selector:
+        entity:
+          integration: enet_bridge
+          domain: scene
+          multiple: true
 szene_anlegen:
   fields:
     name:

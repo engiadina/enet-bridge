@@ -318,6 +318,16 @@
       "name": "Bridge opnieuw verbinden",
       "description": "Opent de seriële poort opnieuw."
     },
+    "szene_als_yaml": {
+      "name": "Scène als YAML tonen",
+      "description": "Leest de waarden van eNet-scènes uit de actoren en geeft ze terug als YAML voor de scène-editor (leeg: alle eNet-scènes en de scènes uit de eNet Server-import). Plak het in Instellingen → Automatiseringen & scènes → Scènes → Scène toevoegen → ⋮ → Bewerken in YAML en sla op: de nieuwe Home Assistant-scène neemt de eNet-scène over, zonder radioverkeer. Leest alleen, wijzigt niets.",
+      "fields": {
+        "entity_id": {
+          "name": "eNet-scènes",
+          "description": "Te tonen eNet-scènes (leeg: alle)."
+        }
+      }
+    },
     "szene_anlegen": {
       "name": "eNet-scène aanmaken",
       "description": "Maakt een KNX-scène in de actoren aan (koppelingen voor scène-oproep en verzamelstatus). Met 'Leren' worden de huidige toestanden van de lampen de scènewaarden.",

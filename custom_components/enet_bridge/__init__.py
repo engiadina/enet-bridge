@@ -18,6 +18,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.util.yaml import dump
 
 from . import pair, ha_rocker, sender
 from . import visibility
@@ -49,6 +50,7 @@ SCHEMA_SCENE_DELETE = vol.Schema({vol.Required(ATTR_ENTITY_ID): cv.entity_id})
 SCHEMA_PAIR = vol.Schema({vol.Optional("name"): cv.string})
 SCHEMA_REMOVE = vol.Schema({vol.Required("device_id"): cv.string})
 SCHEMA_LINKS = vol.Schema({vol.Optional("device_id"): vol.All(cv.ensure_list, [cv.string])})
+SCHEMA_SCENE_YAML = vol.Schema({vol.Optional(ATTR_ENTITY_ID): cv.entity_ids})
 
 type EnetConfigEntry = ConfigEntry[Hub]
 
@@ -81,6 +83,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     admin("szene_loeschen", functools.partial(_scene_delete, hass), schema=SCHEMA_SCENE_DELETE)
     hass.services.async_register(DOMAIN, "verknuepfungen_lesen", functools.partial(_read_links, hass),
                                  schema=SCHEMA_LINKS, supports_response=SupportsResponse.OPTIONAL)
+    hass.services.async_register(DOMAIN, "szene_als_yaml", functools.partial(_scene_yaml, hass),
+                                 schema=SCHEMA_SCENE_YAML, supports_response=SupportsResponse.ONLY)
     return True
 
 
@@ -334,6 +338,30 @@ async def _read_links(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse
             "auffaellig": len(g["links"]["auffaellig"]),
         }
     return answer
+
+
+async def _scene_yaml(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    """eNet scenes (none given: all, plus the bridge scenes of the import) as YAML for the scene editor. Only reads the
+    scene values from the actuators; an HA scene saved from it takes the eNet scene over (ha_scenes._adopt)."""
+    selected: dict[str, tuple[Hub, set[str]]] = {}
+    for eid in call.data.get(ATTR_ENTITY_ID, []):
+        hub, e = _hub_for(hass, eid, "scene")
+        if "_szene_" not in e.unique_id:
+            raise ServiceValidationError(tr("szene_unbekannt", entity_id=eid))
+        selected.setdefault(hub.entry_id, (hub, set()))[1].add(e.unique_id.split("_szene_", 1)[1])
+    if not call.data.get(ATTR_ENTITY_ID):
+        selected = {e.entry_id: (e.runtime_data, None) for e in hass.config_entries.async_loaded_entries(DOMAIN)}
+    scenes_: list[dict] = []
+    unreadable: list[str] = []
+    for hub, ids in selected.values():
+        if hub.listen_only:
+            raise ServiceValidationError(tr("nur_mithoeren_lesen"))
+        found, missing = await hub.ha_scenes.as_yaml(ids)
+        scenes_ += found
+        unreadable += missing
+    return {"szenen": [{"name": s["name"], "yaml": dump(s)} for s in scenes_],
+            "scenes_yaml": dump(scenes_) if scenes_ else "",
+            "nicht_lesbar": unreadable}
 
 
 def _hub_for(hass: HomeAssistant, entity_id: str, domain: str) -> tuple[Hub, er.RegistryEntry]:
