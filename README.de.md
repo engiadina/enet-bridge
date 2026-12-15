@@ -104,7 +104,12 @@ Getestet in zwei Anlagen:
 | Sender | Wandsender 3fach (WS3BG), Handsender 4fach (HS4); die übrigen Wand- und Handsender von Gira und Jung (1–4 Wippen, z. B. 5331, 5350–5354, Jung FM 4001–4004 M, FM.. 5001–5004 M, Steinel Handsender 2fach 032821) werden genauso programmiert |
 | Jalousieaktoren | Mini (5427 00) und System-2000-Aufsatz (5491): Auf/Ab/Stopp, Position, Lamelle, Fahrzeit einmessen, Wippe eines Senders |
 | Sensoren | Sonnen-/Dämmerungssensor (SF1S, Jung FM FS 1 S) |
-| REG-Aktoren (von einem Nutzer bestätigt, [#43](https://github.com/engiadina/enet-bridge/issues/43)) | Schaltaktor 8fach (5435 00, Jung FM AS 816 REG) im Schaltbetrieb, Dimmaktor 4fach (5431 00, Jung FM UD 420250 REG) |
+| REG-Aktoren (Schaltaktor von einem Nutzer bestätigt, [#43](https://github.com/engiadina/enet-bridge/issues/43)) | Schaltaktor 8fach (5435 00, Jung FM AS 816 REG) im Schaltbetrieb, Dimmaktor 4fach (5431 00, Jung FM UD 420250 REG): Einlernen, Schalten, Dimmen, Rückmeldung bei Bedienung am Aktor |
+
+REG-Aktoren erreicht die Bridge per Funk über das eNet Funk-Empfangsmodul REG (5452 00) an ihrer
+Busleitung – wie beim eNet Server. Eine Leitung von der Bridge zum Bus ist nicht nötig. Das Einlernen geht
+wie bei anderen Aktoren (Programmiertaste des Kanals); REG-Aktoren antworten langsamer, weil sie die
+Funk-Sendezeit von 1 % selbst einhalten.
 
 **Aus dem Herstellerkatalog umgesetzt, am Gerät noch nicht getestet** – in Home Assistant mit „(ungetestet)“
 im Modellnamen. Wer eines davon hat: Bitte melden, ob es funktioniert (am besten als Issue mit der Datei aus

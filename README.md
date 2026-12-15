@@ -104,7 +104,12 @@ Tested in two installations:
 | Transmitters | Wall transmitter 3-gang (WS3BG), hand-held transmitter 4-gang (HS4); the other Gira and Jung wall and hand-held transmitters (1–4 rockers, e.g. 5331, 5350–5354, Jung FM 4001–4004 M, FM.. 5001–5004 M, Steinel hand-held transmitter 2-gang 032821) are programmed the same way |
 | Blind/shutter actuators | Mini (5427 00) and System 2000 insert (5491): up/down/stop, position, slats, travel time measurement, rocker of a transmitter |
 | Sensors | Sun/twilight sensor (SF1S, Jung FM FS 1 S) |
-| DIN-rail actuators (confirmed by a user, [#43](https://github.com/engiadina/enet-bridge/issues/43)) | Switching actuator 8-gang (5435 00, Jung FM AS 816 REG) in switching mode, dimming actuator 4-gang (5431 00, Jung FM UD 420250 REG) |
+| DIN-rail actuators (switching actuator confirmed by a user, [#43](https://github.com/engiadina/enet-bridge/issues/43)) | Switching actuator 8-gang (5435 00, Jung FM AS 816 REG) in switching mode, dimming actuator 4-gang (5431 00, Jung FM UD 420250 REG): pairing, switching, dimming, status after local operation |
+
+DIN-rail actuators are reached by radio through the eNet radio receiver module DIN-rail (5452 00) on their bus
+line, as with the eNet server. The bridge needs no wired connection to the bus. Pairing works as for other
+actuators (programming button of the channel); DIN-rail actuators answer more slowly, as they keep to the 1 % radio
+duty cycle themselves.
 
 **Implemented from the manufacturer catalogue, not yet tested on a device** – shown in Home Assistant with
 "(untested)" in the model name. If you have one of these, please report whether it works (an issue with the
