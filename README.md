@@ -109,7 +109,8 @@ Tested in two installations:
 DIN-rail actuators are reached by radio through the eNet radio receiver module DIN-rail (5452 00) on their bus
 line, as with the eNet server. The bridge needs no wired connection to the bus. Pairing works as for other
 actuators (programming button of the channel); DIN-rail actuators answer more slowly, as they keep to the 1 % radio
-duty cycle themselves.
+duty cycle themselves. A direct wired connection of the bridge to the DIN-rail bus is planned, but not scheduled;
+until then, DIN-rail actuators need the radio receiver module.
 
 **Implemented from the manufacturer catalogue, not yet tested on a device** – shown in Home Assistant with
 "(untested)" in the model name. If you have one of these, please report whether it works (an issue with the

@@ -106,10 +106,11 @@ Getestet in zwei Anlagen:
 | Sensoren | Sonnen-/Dämmerungssensor (SF1S, Jung FM FS 1 S) |
 | REG-Aktoren (Schaltaktor von einem Nutzer bestätigt, [#43](https://github.com/engiadina/enet-bridge/issues/43)) | Schaltaktor 8fach (5435 00, Jung FM AS 816 REG) im Schaltbetrieb, Dimmaktor 4fach (5431 00, Jung FM UD 420250 REG): Einlernen, Schalten, Dimmen, Rückmeldung bei Bedienung am Aktor |
 
-REG-Aktoren erreicht die Bridge per Funk über das eNet Funk-Empfangsmodul REG (5452 00) an ihrer
-Busleitung – wie beim eNet Server. Eine Leitung von der Bridge zum Bus ist nicht nötig. Das Einlernen geht
-wie bei anderen Aktoren (Programmiertaste des Kanals); REG-Aktoren antworten langsamer, weil sie die
-Funk-Sendezeit von 1 % selbst einhalten.
+REG-Aktoren erreicht die Bridge per Funk über das eNet Funk-Empfangsmodul REG (5452 00) an ihrer Busleitung – wie
+beim eNet Server. Eine Leitung von der Bridge zum Bus ist nicht nötig. Das Einlernen geht wie bei anderen Aktoren
+(Programmiertaste des Kanals); REG-Aktoren antworten langsamer, weil sie die Funk-Sendezeit von 1 % selbst
+einhalten. Eine direkte Anbindung der Bridge an den REG-Bus ist geplant, aber noch nicht terminiert; bis dahin
+brauchen REG-Aktoren das Funk-Empfangsmodul.
 
 **Aus dem Herstellerkatalog umgesetzt, am Gerät noch nicht getestet** – in Home Assistant mit „(ungetestet)“
 im Modellnamen. Wer eines davon hat: Bitte melden, ob es funktioniert (am besten als Issue mit der Datei aus
