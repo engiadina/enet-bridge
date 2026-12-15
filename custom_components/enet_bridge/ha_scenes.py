@@ -21,7 +21,7 @@ from homeassistant.util.yaml import load_yaml
 
 from .bridge import BridgeError
 from .const import KIND_DIMMER, DOMAIN
-from .scenes import value_equal
+from .scenes import SCV_START, SceneDef, value_equal
 from .texts import tr
 
 if TYPE_CHECKING:
@@ -43,9 +43,7 @@ def scene_value(channel: Channel, state_: dict[str, Any]) -> int:
 
 
 def state_from_value(channel: Channel, value: int) -> dict[str, Any]:
-    """SCV1 byte → state of a lamp in a scene (inverse of scene_value). The integration does not write scenes.yaml
-    (HACS review 2026-12: an integration must not change the user's configuration files) – imported eNet scenes stay
-    scene entities of the integration; kept for showing a scene as YAML to copy (planned action)."""
+    """SCV1 byte → state of a lamp in a scene (inverse of scene_value), for the action szene_als_yaml."""
     if not value:
         return {"state": "off"}
     return {"state": "on", "brightness": value} if channel.art == KIND_DIMMER else {"state": "on"}
@@ -132,6 +130,11 @@ class HaScenes:
                     continue
                 seen.add(ha_id)
                 s = manager.ha_scene(ha_id)
+                if s is None and (old := self._adoptable(name, wanted)) is not None:
+                    await self._adopt(old, ha_id, name)
+                    continue
+                if s is None:
+                    await self._adopt_bridge_scene(ha_id, name, wanted)
                 if s and not s.open_items and set(s.members) == set(wanted) \
                         and all(value_equal(s.values_.get(k), w) for k, w in wanted.items()):
                     if s.name != name:
@@ -168,6 +171,117 @@ class HaScenes:
             await self.hub.check_sensor_scenes()
             if errors:  # per scene it is in its activity; retried at the next save or start
                 _LOGGER.warning("HA-Szenen: %s", "; ".join(errors))
+
+    # --- eNet scenes as YAML, taken over by the HA scene the user creates from it ---------------------
+    async def as_yaml(self, scene_ids: set[str] | None = None) -> tuple[list[dict[str, Any]], list[str]]:
+        """eNet scenes (import, action szene_anlegen) and – without a selection – the bridge scenes of the import as
+        HA scene configuration for the scene editor → (scenes {name, entities}, names of scenes not readable).
+
+        The integration does not write scenes.yaml (an integration must not change the user's configuration): the user
+        pastes the YAML into the scene editor. The values read stay on the eNet scene, so that saving an HA scene
+        with the same name, lamps and values takes this eNet scene over as its eNet part (reconcile → _adopt) instead
+        of creating a second one in the actuators."""
+        async with self._lock:
+            channels_ = {k.key: k for k in self.hub.channels_}
+            entity = {k.key: e for e, k in self._lamps().items()}
+            manager = self.hub.scenes
+            out: list[dict[str, Any]] = []
+            unreadable: list[str] = []
+            for s in [s for s in manager.scenes if s.art != "ha" and (scene_ids is None or s.id in scene_ids)]:
+                lamps = [m for m in s.members if m in entity]
+                values_ = await self._read_values(s, [channels_[m] for m in lamps])
+                if not lamps or len(values_) < len(lamps):
+                    unreadable.append(s.name)
+                    continue
+                if s.values_ != values_:
+                    s.values_ = values_
+                    await manager._save()
+                out.append({"name": s.name,
+                            "entities": {entity[m]: state_from_value(channels_[m], w) for m, w in values_.items()}})
+            if scene_ids is None:
+                out += [{"name": name, "entities": e} for name, e in self._bridge_scenes(channels_, entity)]
+            return out, unreadable
+
+    async def _read_values(self, s: SceneDef, lamps: list[Channel]) -> dict[str, int]:
+        """Scene values SCV1[nr] from the actuators; missing if a lamp does not answer (three tries)."""
+        values_: dict[str, int] = {}
+        for k in lamps:
+            for _ in range(3):
+                try:
+                    r = await self.hub.bridge.request("prop_read", ia=k.ia, obj=k.obj, pid=79,
+                                                      start=SCV_START + s.nr, count=1)
+                    values_[k.key] = bytes.fromhex(r.get("value", ""))[0]
+                    break
+                except (BridgeError, IndexError) as err:
+                    _LOGGER.debug("Scene %s, %s: value not read (%s)", s.name, k.key, err)
+        return values_
+
+    def _bridge_scenes(self, channels_: dict[str, Channel], entity: dict[str, str]) -> list[tuple[str, dict]]:
+        """Bridge scenes (links of the eNet Server with single commands, e.g. "lights on") that only switch known
+        lamps → (name, entities). Handle = channel offset + GO (2 switch 00/01, 4 dim value 0–255; 0 = off)."""
+        out = []
+        for name, actions in self.hub.installation.get("esp", {}).get("szenen", {}).items():
+            states_: dict[str, dict] = {}
+            for a in actions:
+                if a["ia"] == "0.0.0":
+                    break  # calls an eNet scene: stays a bridge scene
+                hit = None
+                for k in channels_.values():
+                    off = next((x.get("offset", 0) for x in k.enet_device.get("kanaele", []) if x["nr"] == k.nr), 0)
+                    if k.ia == a["ia"] and a["handle"] - off in (2, 4):
+                        hit = k, a["handle"] - off
+                        break
+                if hit is None or hit[0].key not in entity:
+                    break
+                k, go = hit
+                value = int(a["wert"], 16)
+                states_[entity[k.key]] = state_from_value(k, 255 if go == 2 and value else value)
+            else:
+                if states_:
+                    out.append((name, states_))
+        return out
+
+    def _adoptable(self, name: str, wanted: dict[str, int]) -> SceneDef | None:
+        """Imported eNet scene the new HA scene was made from (szene_als_yaml): same name, lamps and values."""
+        return next((s for s in self.hub.scenes.scenes
+                     if s.art != "ha" and not s.ha_id and s.values_ and s.name.casefold() == name.casefold()
+                     and set(s.members) == set(wanted)
+                     and all(value_equal(s.values_.get(k), w) for k, w in wanted.items())), None)
+
+    async def _adopt(self, s: SceneDef, ha_id: str, name: str) -> None:
+        """The eNet scene becomes the eNet part of the HA scene – no radio traffic, keys linked to it keep working; its
+        own scene entity and save button go."""
+        reg = er.async_get(self.hass)
+        for eid in (reg.async_get_entity_id("scene", DOMAIN, f"{self.hub.entry_id}_szene_{s.id}"),
+                    reg.async_get_entity_id("button", DOMAIN, f"{self.hub.entry_id}_szene_{s.id}_speichern")):
+            if eid:
+                reg.async_remove(eid)
+        s.art, s.ha_id, s.name, s.open_items = "ha", ha_id, name, []
+        await self.hub.scenes._save()
+        _LOGGER.info("eNet scene %s taken over as eNet part of HA scene %s", s.name, ha_id)
+        self._activity(ha_id, name, tr("akt_szene_enet_uebernommen"))
+
+    async def _adopt_bridge_scene(self, ha_id: str, name: str, wanted: dict[str, int]) -> None:
+        """Bridge scene the new HA scene was made from: its server keys call the HA scene, the bridge scene goes."""
+        esp = self.hub.installation.get("esp", {})
+        actions = esp.get("szenen", {})
+        bridge_name = next((n for n in actions if n.casefold() == name.casefold()), None)
+        if bridge_name is None:
+            return
+        lamps = self._lamps()
+        entity = {k.key: e for e, k in lamps.items()}
+        states_ = dict(self._bridge_scenes({k.key: k for k in self.hub.channels_}, entity)).get(bridge_name)
+        if states_ is None or {lamps[e].key for e in states_} != set(wanted) \
+                or not all(value_equal(scene_value(lamps[e], z), wanted[lamps[e].key]) for e, z in states_.items()):
+            return
+        for t in esp.get("server_tasten", []):
+            if t.get("szene") == bridge_name:
+                t.pop("szene")
+                t["ha"] = ha_id
+        del actions[bridge_name]
+        await self.hub.save_installation()
+        await self.hub._sync_config(self.hub.bridge.info)
+        _LOGGER.info("Bridge scene %s taken over by HA scene %s", bridge_name, ha_id)
 
     @callback
     def _activity(self, ha_id: str, name: str, text: str) -> None:

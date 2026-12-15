@@ -318,6 +318,16 @@
       "name": "Koble til broen på nytt",
       "description": "Åpner serieporten på nytt."
     },
+    "szene_als_yaml": {
+      "name": "Vis scene som YAML",
+      "description": "Leser verdiene til eNet-scener fra aktuatorene og returnerer dem som YAML for sceneredigereren (tom: alle eNet-scener og scenene fra eNet Server-importen). Lim inn under Innstillinger → Automasjoner og scener → Scener → Legg til scene → ⋮ → Rediger i YAML og lagre: den nye Home Assistant-scenen overtar eNet-scenen, uten radiotrafikk. Leser bare, endrer ingenting.",
+      "fields": {
+        "entity_id": {
+          "name": "eNet-scener",
+          "description": "eNet-scener som skal vises (tom: alle)."
+        }
+      }
+    },
     "szene_anlegen": {
       "name": "Opprett eNet-scene",
       "description": "Oppretter en KNX-scene i aktuatorene (koblinger for sceneoppkall og samlet status). Med «Lær» blir lysenes nåværende tilstand til sceneverdiene.",

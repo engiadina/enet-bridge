@@ -10,7 +10,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 from homeassistant.util.yaml import dump
 
+from homeassistant.helpers import entity_registry as er
+
 from custom_components.enet_bridge import ha_scenes as ha_scenes_module
+from custom_components.enet_bridge import scenes as scenes_module
 
 from .bridge_sim import BridgeSim
 from .conftest import wait_for, wait_synced
@@ -95,6 +98,130 @@ async def test_broken_scenes_yaml(hass: HomeAssistant, setup_integration, caplog
     Path(hass.config.path("scenes.yaml")).write_text("- id: [unclosed\n")
     await setup_integration.runtime_data.ha_scenes.reconcile()
     assert "scenes.yaml not readable" in caplog.text
+
+
+async def _enet_scene(hass: HomeAssistant, hub, sim: BridgeSim, name: str = "Room on"):
+    """An imported eNet scene with the kitchen at 100 % and the dimmer at 50 %, values only in the actuators."""
+    kitchen = next(k for k in hub.channels_ if k.key == "0.0.4/1")
+    dimmer = next(k for k in hub.channels_ if k.key == "0.0.6/1")
+    s = await hub.scenes.create(name, [kitchen, dimmer])
+    sim.values[(kitchen.ia, kitchen.obj, 79, scenes_module.SCV_START + s.nr)] = "ff"
+    sim.values[(dimmer.ia, dimmer.obj, 79, scenes_module.SCV_START + s.nr)] = "80"
+    return s
+
+
+ROOM_ON = {"light.kitchen": {"state": "on"}, "light.dimmer": {"state": "on", "brightness": 128}}
+
+
+async def test_scene_as_yaml(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    """The action reads the values from the actuators and returns YAML for the scene editor; nothing is written."""
+    hub = setup_integration.runtime_data
+    s = await _enet_scene(hass, hub, sim)
+    hub.installation.setdefault("esp", {})["szenen"] = {"Lights on": [
+        {"ia": "0.0.4", "handle": _offset(hub, "0.0.4/1") + 2, "wert": "01"}]}
+    answer = await hass.services.async_call("enet_bridge", "szene_als_yaml", {}, blocking=True, return_response=True)
+    assert [x["name"] for x in answer["szenen"]] == ["Room on", "Lights on"] and answer["nicht_lesbar"] == []
+    assert load_yaml_dict(answer["szenen"][0]["yaml"]) == {"name": "Room on", "entities": ROOM_ON}
+    assert [x["name"] for x in load_yaml_dict(answer["scenes_yaml"])] == ["Room on", "Lights on"]
+    assert s.art != "ha" and s.values_ == {"0.0.4/1": 255, "0.0.6/1": 128}  # kept for the take-over
+    assert not Path(hass.config.path("scenes.yaml")).exists()
+
+
+async def test_scene_as_yaml_unreadable_and_selection(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    from homeassistant.exceptions import ServiceValidationError
+
+    hub = setup_integration.runtime_data
+    await _enet_scene(hass, hub, sim)
+    await hass.config_entries.async_reload(setup_integration.entry_id)
+    await wait_synced(hass, setup_integration, sim)
+    hub = setup_integration.runtime_data
+    sim.nack["0.0.6"] = 3
+    answer = await hass.services.async_call("enet_bridge", "szene_als_yaml", {ATTR_ENTITY_ID: _scene_entity(hass, hub)},
+                                            blocking=True, return_response=True)
+    assert answer == {"szenen": [], "scenes_yaml": "", "nicht_lesbar": ["Room on"]}
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call("enet_bridge", "szene_als_yaml", {ATTR_ENTITY_ID: "scene.no_such"},
+                                       blocking=True, return_response=True)
+    await hub.set_listen_only(True)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call("enet_bridge", "szene_als_yaml", {}, blocking=True, return_response=True)
+
+
+async def test_ha_scene_from_yaml_takes_the_enet_scene_over(hass: HomeAssistant, setup_integration,
+                                                            sim: BridgeSim) -> None:
+    """Saving the pasted scene: the eNet scene becomes its eNet part – no links, no values over the radio; the
+    integration's own scene entity goes."""
+    hub = setup_integration.runtime_data
+    await _enet_scene(hass, hub, sim)
+    await hass.config_entries.async_reload(setup_integration.entry_id)
+    await wait_synced(hass, setup_integration, sim)
+    hub = setup_integration.runtime_data
+    assert hass.states.get(_scene_entity(hass, hub)) is not None
+    await hass.services.async_call("enet_bridge", "szene_als_yaml", {}, blocking=True, return_response=True)
+    s = next(x for x in hub.scenes.scenes if x.name == "Room on")
+    radio = len(sim.sent("fp_cmd")) + len(sim.sent("prop_write"))
+    _write_scenes(hass, [{"id": "1700000000002", "name": "Room on", "entities": ROOM_ON}])
+    assert await async_setup_component(hass, "homeassistant", {})
+    await hub.ha_scenes.reconcile()
+    assert s.art == "ha" and s.ha_id == "1700000000002" and hub.scenes.ha_scene("1700000000002") is s
+    assert len(sim.sent("fp_cmd")) + len(sim.sent("prop_write")) == radio
+    assert er.async_get(hass).async_get_entity_id("scene", "enet_bridge", f"{hub.entry_id}_szene_{s.id}") is None
+
+
+async def test_changed_scene_is_not_taken_over(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    """Values changed before saving: a new eNet part, the imported eNet scene stays."""
+    hub = setup_integration.runtime_data
+    s = await _enet_scene(hass, hub, sim)
+    await hub.ha_scenes.as_yaml()
+    _write_scenes(hass, [{"id": "3", "name": "Room on",
+                          "entities": {**ROOM_ON, "light.dimmer": {"state": "on", "brightness": 40}}}])
+    await hub.ha_scenes.reconcile()
+    assert s.art != "ha" and hub.scenes.ha_scene("3") is not None and hub.scenes.ha_scene("3") is not s
+
+
+async def test_ha_scene_from_yaml_takes_a_bridge_scene_over(hass: HomeAssistant, setup_integration,
+                                                            sim: BridgeSim) -> None:
+    """Bridge scene of the import: its server keys call the new HA scene, the bridge scene goes."""
+    hub = setup_integration.runtime_data
+    esp = hub.installation.setdefault("esp", {})
+    esp["szenen"] = {"Lights on": [{"ia": "0.0.4", "handle": _offset(hub, "0.0.4/1") + 2, "wert": "01"}],
+                     "Recall": [{"ia": "0.0.0", "handle": 300, "wert": "05"}]}  # recalls an eNet scene: stays
+    esp["server_tasten"] = [{"name": "Hall", "sender": "000a00000009", "ga": 6, "szene": "Lights on"}]
+    _write_scenes(hass, [{"id": "4", "name": "lights on", "entities": {"light.kitchen": {"state": "on"}}}])
+    from unittest.mock import AsyncMock, patch
+
+    with patch.object(hub.ha_scenes, "_refresh_keys", AsyncMock()):  # the key's transmitter is not in the test
+        await hub.ha_scenes.reconcile()
+    assert set(esp["szenen"]) == {"Recall"} and esp["server_tasten"][0] == {
+        "name": "Hall", "sender": "000a00000009", "ga": 6, "ha": "4"}
+
+
+async def test_bridge_scene_with_other_values_stays(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    """Same name, but the HA scene switches differently (or a lamp the bridge does not know): the bridge scene stays."""
+    hub = setup_integration.runtime_data
+    esp = hub.installation.setdefault("esp", {})
+    esp["szenen"] = {"Lights on": [{"ia": "0.0.4", "handle": _offset(hub, "0.0.4/1") + 2, "wert": "01"}],
+                     "Unknown": [{"ia": "0.9.9", "handle": 2, "wert": "01"}]}
+    _write_scenes(hass, [{"id": "5", "name": "Lights on", "entities": {"light.kitchen": {"state": "off"}}},
+                         {"id": "6", "name": "Unknown", "entities": {"light.kitchen": {"state": "on"}}}])
+    await hub.ha_scenes.reconcile()
+    assert set(esp["szenen"]) >= {"Lights on", "Unknown"}
+
+
+def _scene_entity(hass: HomeAssistant, hub, name: str = "Room on") -> str:
+    s = next(x for x in hub.scenes.scenes if x.name == name)
+    return er.async_get(hass).async_get_entity_id("scene", "enet_bridge", f"{hub.entry_id}_szene_{s.id}")
+
+
+def _offset(hub, key: str) -> int:
+    k = next(k for k in hub.channels_ if k.key == key)
+    return next(x["offset"] for x in k.enet_device["kanaele"] if x["nr"] == k.nr)
+
+
+def load_yaml_dict(text: str):
+    import yaml
+
+    return yaml.safe_load(text)
 
 
 
