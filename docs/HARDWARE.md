@@ -24,6 +24,17 @@ programming transmitters, firmware updates from Home Assistant.
 
 ## Building it yourself
 
+### Step-by-step guide
+
+Building the bridge yourself for the first time? The illustrated build guide walks you through the XIAO
+ESP32-C6 + CC1101 build in assembly-manual style: parts, soldering basics, preparing the radio module and antenna
+socket, wiring, the enclosure and the setup in Home Assistant, with a troubleshooting table at the end. It is
+available as a printable **[PDF](build-guide.pdf)** and as a single long **[PNG](build-guide.png)** for
+reading on screen. Pinout and antenna rules follow this page; if the two ever differ, this page wins.
+
+Build guide by Marnix Harderwijk – more articles about smart home automation at
+[xdomotics.nl](https://www.xdomotics.nl).
+
 ### Parts list
 
 | Part | Recommendation | Notes |
@@ -240,7 +251,7 @@ Nabu Casa.
 ## Putting it into operation
 
 1. Connect the CUL32 or the XIAO with its radio module by USB to the Home Assistant host. A blank board is fine.
-2. Install and set up the integration ([README](../README.md#installation)). Choose the serial port of the
+2. Install and set up the integration ([README](../README.md#installation), [user guide](USER-GUIDE.md#setup)). Choose the serial port of the
    bridge. Radios of other integrations (Thread/Zigbee/Z-Wave sticks) are never offered.
 3. Without bridge firmware, the integration flashes the board itself over USB (update entity **“Bridge firmware”**;
    esptool is included). Later firmware updates are installed automatically.

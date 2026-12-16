@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for reporting! Please attach the **diagnostics** and, if possible, a **debug log**
-        (see README → Troubleshooting → Reporting a problem). Serial numbers, the domain, names and rooms are
+        (see docs/USER-GUIDE.md → Troubleshooting → Reporting a problem). Serial numbers, the domain, names and rooms are
         replaced by placeholders in the diagnostics file.
   - type: textarea
     id: what
