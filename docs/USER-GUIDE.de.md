@@ -195,6 +195,7 @@ zurückgesetzt.
 | `enet_bridge.sender_programmieren` | Hand- oder Wandsender erneut programmieren (Taste am Sender drücken) | `device_id` |
 | `enet_bridge.verknuepfungen_lesen` | Link-Tabellen der Aktoren lesen und bewerten (liefert eine Antwort) | `device_id` (optional, mehrere; keins = alle) |
 | `enet_bridge.szene_anlegen` | eNet-Szene aus Lampen in den Aktoren anlegen | `name`, `entity_id` (Lampen), `lernen` (aktuelle Zustände speichern, Standard an) |
+| `enet_bridge.szene_als_yaml` | eNet-Szenen als YAML für den Szenen-Editor, Werte aus den Aktoren gelesen (liefert eine Antwort) | `entity_id` (optional, Szenen; keine = alle) |
 | `enet_bridge.szene_loeschen` | eNet-Szene aus den Aktoren löschen | `entity_id` (Szene) |
 | `enet_bridge.release` / `enet_bridge.reconnect` | Seriellen Port freigeben / neu öffnen, z. B. zum Flashen mit einem anderen Werkzeug | – |
 

@@ -194,6 +194,7 @@ button on the device for 4 s). **Removing:** delete the device in Home Assistant
 | `enet_bridge.sender_programmieren` | Program a hand-held or wall sender again (press a key on it) | `device_id` |
 | `enet_bridge.verknuepfungen_lesen` | Read and rate the link tables of actuators (returns a response) | `device_id` (optional, several; none = all) |
 | `enet_bridge.szene_anlegen` | Create an eNet scene in the actuators from lamps | `name`, `entity_id` (lights), `lernen` (store the current states, default on) |
+| `enet_bridge.szene_als_yaml` | Return eNet scenes as YAML for the scene editor, values read from the actuators (returns a response) | `entity_id` (optional, scenes; none = all) |
 | `enet_bridge.szene_loeschen` | Delete an eNet scene from the actuators | `entity_id` (scene) |
 | `enet_bridge.release` / `enet_bridge.reconnect` | Free / reopen the serial port, e.g. to flash the bridge with another tool | – |
 
