@@ -5,7 +5,9 @@ Licensed under the Apache License, Version 2.0 (see LICENSE), with the following
 
 1. custom_components/enet_bridge/brand/ (icon and logo)
    These files show the eNet logo, a trademark of Insta GmbH. They are not covered by the Apache License and
-   no rights to them are granted. They are included only to indicate which devices the integration works with.
+   no rights to them are granted. They are included only to indicate which devices the integration works with,
+   as in the Home Assistant brands repository (home-assistant/brands); this does not imply endorsement by the
+   trademark owner.
 
 2. custom_components/enet_bridge/definitionen.json (device definitions)
    Technical data needed to operate eNet devices (channels, group object offsets, parameter addresses,
