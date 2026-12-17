@@ -32,8 +32,10 @@ async def test_pair_actuator(hass: HomeAssistant, setup_integration, sim: Bridge
 
 async def test_pair_finds_nothing(hass: HomeAssistant, setup_integration, sim: BridgeSim, monkeypatch) -> None:
     monkeypatch.setattr(pair, "SEARCH_S", 0.1)
+    hellos = len(sim.sent("hello"))
     with pytest.raises(HomeAssistantError, match="(?i)no device|kein"):
         await hass.services.async_call(DOMAIN, "geraet_einlernen", {}, blocking=True)
+    await wait_synced(hass, setup_integration, sim, count=hellos + 1)  # every pairing attempt reloads the entry
 
 
 async def test_pair_skips_a_device_of_another_installation(hass: HomeAssistant, setup_integration, sim: BridgeSim,
@@ -42,8 +44,10 @@ async def test_pair_skips_a_device_of_another_installation(hass: HomeAssistant, 
     foreign = Device(NEW_SN, SA1M)
     foreign.domain = bytes.fromhex("000a99999999")
     sim.devices.append(foreign)
+    hellos = len(sim.sent("hello"))
     with pytest.raises(HomeAssistantError, match="000a99999999"):
         await hass.services.async_call(DOMAIN, "geraet_einlernen", {}, blocking=True)
+    await wait_synced(hass, setup_integration, sim, count=hellos + 1)  # every pairing attempt reloads the entry
 
 
 async def test_pair_unknown_product(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
