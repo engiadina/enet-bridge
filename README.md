@@ -1,7 +1,7 @@
 # eNet Bridge for Home Assistant
 
 [![Release](https://img.shields.io/github/v/release/engiadina/enet-bridge)](https://github.com/engiadina/enet-bridge/releases)
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
+[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz)
 [![License](https://img.shields.io/github/license/engiadina/enet-bridge)](LICENSE)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.10%2B-blue)](https://www.home-assistant.io)
 
@@ -44,10 +44,10 @@ Details: **[docs/HARDWARE.md](docs/HARDWARE.md)**.
 
 ## Installation
 
-Home Assistant **2026.10** or newer. In HACS: *⋮ → Custom repositories*, add
-`https://github.com/engiadina/enet-bridge` (type *Integration*), install **eNet Bridge**, restart. Then *Settings →
-Devices & services → Add integration → eNet bridge*. Setup, switching over from the eNet Server, daily use and
-troubleshooting: **[User guide](docs/USER-GUIDE.md)**.
+Home Assistant **2026.10** or newer. In HACS, search for **eNet Bridge**, download it and restart Home Assistant.
+Then *Settings → Devices & services → Add integration → eNet bridge*. If the search does not find it, add
+`https://github.com/engiadina/enet-bridge` under *⋮ → Custom repositories* (type *Integration*).
+Setup, switching over from the eNet Server, daily use and troubleshooting: **[User guide](docs/USER-GUIDE.md)**.
 
 ## About
 
