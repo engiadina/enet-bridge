@@ -116,5 +116,6 @@ def test_untested_marking():
     assert untested({"typ": "DVT_JA1R"})
     assert not untested({"typ": "DVT_SA1M"})
     assert not untested({"typ": "DVT_SA1R"})  # tested 2026-12-21
-    for typ in ("DVT_DA1R", "DVT_S2A1", "DVT_SV1M", "DVT_US2M"):  # still untested
+    assert not untested({"typ": "DVT_SV1M"})
+    for typ in ("DVT_DA1R", "DVT_S2A1", "DVT_US2M"):  # still untested
         assert untested({"typ": typ})

@@ -35,7 +35,7 @@ MEASUREMENT_KINDS = (KIND_ENERGY, KIND_MOTION, KIND_REPEATER)
 # device types whose mapping comes only from the catalog ("untested" shown on the device)
 UNTESTED = {"DVT_ES1M", "DVT_ES1Z", "DVT_ES4R", "DVT_BS1BP", "DVT_RPZS",
               "DVT_JA1R",  # DVT_JA1M (5427 00) tested 2026-11-13, DVT_SJA1 (5491) 2026-12-14
-              "DVT_DA1R", "DVT_S2A1", "DVT_SV1M", "DVT_US2M",  # DVT_SA1R (5433 00) tested 2026-12-21
+              "DVT_DA1R", "DVT_S2A1", "DVT_US2M",  # DVT_SA1R (5433 00) tested 2026-12-21, DVT_SV1M (5421 00) as well
               # channel type variants (layouts.py), known from installation dumps only
               "DVT_UP1A", "DVT_UP1AV", "DVT_SENSIQ", "DVT_SENSIQv2", "DVT_XLEDPRO"}
 
