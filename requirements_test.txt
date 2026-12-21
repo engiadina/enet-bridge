@@ -9,3 +9,4 @@ esptool==5.6.0
 aiousbwatcher==1.1.2
 serialx==1.11.0
 home-assistant-frontend==20260930.5  # logbook needs the frontend; version as in HA 2026.10.4
+habluetooth==7.2.2  # 10.x dropped util.recover_adapter, which the HA 2026.10 test fixtures patch
