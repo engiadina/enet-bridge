@@ -185,6 +185,13 @@ goes. If you change something before saving, the new scene gets its own eNet par
 **Pairing.** “+” on the integration → *Add device* → put the device into learn mode (Mini actuators: press the
 button on the device for 4 s). **Removing:** delete the device in Home Assistant; it is reset to factory state.
 
+**Operating mode switch on “PC”.** Actuators with an operating mode switch (Mini switching, dimming and blind
+actuators, 1–10 V/DALI control units, DIN-rail dimming actuator 4-gang, universal transmitter; on the motion
+detector the Time and Lux dials) must be set to *PC*, exactly as with the eNet Server. Only then do the settings
+from Home Assistant apply (operating mode, minimum brightness, travel times, special functions); in the other
+positions the device uses what is set on it. Turning the switch away from *PC* resets the parameters to factory
+settings. Devices that ran with the eNet Server are usually on *PC* already.
+
 **Actions** (*Developer tools → Actions*, or in automations and scripts):
 
 | Action | What it does | Fields |
@@ -210,6 +217,8 @@ Actions that need the radio fail with a message if no installation is loaded or 
 - **Buttons trigger twice after switching over:** old and new automations are both on.
 - **A lamp reacts to buttons it should not** (e.g. dims on release): call `enet_bridge.verknuepfungen_lesen`
   for it and look under Repairs for unexpected links.
+- **A setting from Home Assistant has no effect** (minimum brightness, operating mode, travel times): check that
+  the operating mode switch on the device is on *PC*.
 - Logs: *Settings → System → Logs*, filter `enet_bridge`.
 
 ### Reporting a problem

@@ -186,6 +186,13 @@ der Integration entfällt. Wer vor dem Speichern etwas ändert, bekommt einen ei
 Taste am Gerät 4 s drücken). **Entfernen:** Gerät in Home Assistant löschen; es wird auf Werkszustand
 zurückgesetzt.
 
+**Betriebsartenschalter auf „PC“.** Aktoren mit Betriebsartenschalter (Mini-Schalt-, -Dimm- und -Jalousieaktoren,
+Steuereinheiten 1–10 V/DALI, REG-Dimmaktor 4fach, Universalsender; beim Bewegungsmelder die Regler Time und Lux)
+müssen auf *PC* stehen, genau wie mit dem eNet Server. Nur dann gelten die Einstellungen aus Home Assistant
+(Betriebsart, Minimalhelligkeit, Laufzeiten, Sonderfunktionen); in den anderen Stellungen gilt, was am Gerät
+eingestellt ist. Wird der Schalter aus *PC* gedreht, gehen die Parameter auf Werkseinstellung zurück. Geräte, die
+mit dem eNet Server liefen, stehen meist schon auf *PC*.
+
 **Aktionen** (*Entwicklerwerkzeuge → Aktionen* oder in Automationen und Skripten):
 
 | Aktion | Was sie tut | Felder |
@@ -212,6 +219,8 @@ Aktionen, die Funk brauchen, brechen mit einer Meldung ab, wenn keine Anlage gel
 - **Tasten lösen nach dem Umstieg doppelt aus:** alte und neue Automationen sind beide an.
 - **Eine Lampe reagiert auf Tasten, die sie nicht betreffen** (z. B. dimmt beim Loslassen): für sie
   `enet_bridge.verknuepfungen_lesen` aufrufen und unter Reparaturen nach unerwarteten Verknüpfungen sehen.
+- **Eine Einstellung aus Home Assistant wirkt nicht** (Minimalhelligkeit, Betriebsart, Laufzeiten):
+  Betriebsartenschalter am Gerät auf *PC* prüfen.
 - Logs: *Einstellungen → System → Protokolle*, Filter `enet_bridge`.
 
 ### Problem melden
