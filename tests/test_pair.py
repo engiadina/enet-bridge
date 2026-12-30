@@ -50,6 +50,31 @@ async def test_pair_skips_a_device_of_another_installation(hass: HomeAssistant, 
     await wait_synced(hass, setup_integration, sim, count=hellos + 1)  # every pairing attempt reloads the entry
 
 
+async def test_pair_resumes_a_device_with_our_domain(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    """An earlier pairing set our domain but broke off before the address: the device is taken over, not skipped."""
+    entry = setup_integration
+    device = Device(NEW_SN, SA1M)
+    device.domain = bytes.fromhex(entry.runtime_data.installation["server"]["domain"])
+    sim.devices.append(device)
+    hellos = len(sim.sent("hello"))
+    await hass.services.async_call(DOMAIN, "geraet_einlernen", {"name": "Resumed"}, blocking=True)
+    await wait_synced(hass, entry, sim, count=hellos + 1)
+    g = next(g for g in entry.runtime_data.installation["geraete"] if g["sn"] == NEW_SN)
+    assert device.ia == pair.ia_int(g["ia"]) and g["name"] == "Resumed"
+
+
+async def test_pair_writes_the_domain_again_when_its_answer_is_lost(hass: HomeAssistant, setup_integration,
+                                                                    sim: BridgeSim) -> None:
+    entry = setup_integration
+    device = Device(NEW_SN, SA1M)
+    device.lost_domain_answers = 4  # every attempt of the first read goes unanswered
+    sim.devices.append(device)
+    hellos = len(sim.sent("hello"))
+    await hass.services.async_call(DOMAIN, "geraet_einlernen", {}, blocking=True)
+    await wait_synced(hass, entry, sim, count=hellos + 1)
+    assert any(g["sn"] == NEW_SN for g in entry.runtime_data.installation["geraete"])
+
+
 async def test_pair_unknown_product(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
     sim.devices.append(Device(NEW_SN, "ffff99999901"))
     hellos = len(sim.sent("hello"))

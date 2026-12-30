@@ -245,10 +245,13 @@ async def pair(hub: Hub, name: str | None = None) -> dict[str, Any]:
             if r is None:
                 continue
             found_, domain_ = r[4:10].hex(), r[18:24].hex()
+            known = next((g for g in hub.installation["geraete"] if g["sn"] == found_), None)
             if domain_ == "000000000000":  # factory state: take it
                 sn = found_
+            elif domain_ == dom and known is None:  # our domain but no address: an earlier pairing broke off, resume
+                sn = found_
+                _LOGGER.info("Pairing: %s already has our domain but is not in the installation, resuming", found_)
             elif found_ not in skipped:  # transmitters in learning mode answer too, with their domain
-                known = next((g for g in hub.installation["geraete"] if g["sn"] == found_), None)
                 skipped[found_] = (tr("schon_in_anlage", name=known["name"], ia=known["ia"])
                                          if known else tr("andere_anlage", domaene=domain_))
                 _LOGGER.info("Pairing: %s skipped: %s", found_, skipped[found_])
@@ -279,10 +282,13 @@ async def pair(hub: Hub, name: str | None = None) -> dict[str, Any]:
         ia = ia_int(ia_s)
         await radio_session.request(srv_group(0x3E4, bytes.fromhex("c35147") + snb),
                            lambda d: apci(d) == 0x3DB and d[18:21] == bytes.fromhex("c35147"))
-        await radio_session.send_frame(srv_group(0x3EE, snb + bytes.fromhex(dom)))
-        await asyncio.sleep(0.15)
-        r = await radio_session.request(srv_group(0x3EC, snb), lambda d: apci(d) == 0x3ED and d[18:24] == snb)
-        if r is None or r[24:30].hex() != dom:
+        for _ in range(2):  # a lost write or answer: write once more before giving up
+            await radio_session.send_frame(srv_group(0x3EE, snb + bytes.fromhex(dom)))
+            await asyncio.sleep(0.15)
+            r = await radio_session.request(srv_group(0x3EC, snb), lambda d: apci(d) == 0x3ED and d[18:24] == snb)
+            if r is not None and r[24:30].hex() == dom:
+                break
+        else:
             raise BridgeError("learn", tr("domaene_nicht_gesetzt", wert=r[24:30].hex() if r is not None else tr("keine_antwort")))
         await radio_session.send_frame(dom_group(0x3DE, snb + ia.to_bytes(2, "big") + b"\0\0\0\0"))
         await asyncio.sleep(0.15)
