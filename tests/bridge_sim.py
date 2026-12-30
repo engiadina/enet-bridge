@@ -363,6 +363,7 @@ class Device:
         self.learning = learning
         self.awake_on_request = True  # transmitter: someone presses a key when asked
         self.offset: int | None = None  # frequency correction the bridge needs to hear this device (None: any)
+        self.lost_domain_answers = 0  # domain reads (0x3EC) that get no answer, e.g. a lost telegram
 
     def _reply(self, apci: int, data: bytes) -> bytes:
         return telegram(self.sn, False, False, self.ia, SRV_IA, apci, data)
@@ -382,6 +383,9 @@ class Device:
             self.domain = data[6:12]
             return []
         if apci == 0x3EC and data[:6] == self.sn:  # domain read
+            if self.lost_domain_answers:
+                self.lost_domain_answers -= 1
+                return []
             return [self._reply(0x3ED, self.sn + self.domain)]
         if apci == 0x3DE and data[:6] == self.sn:  # address write
             self.ia = int.from_bytes(data[6:8], "big")
