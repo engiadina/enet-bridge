@@ -16,30 +16,36 @@ CONJ, TERM, OP = iex.REC_CONJ + "Conjunction.rec", iex.REC_CONJ + "Term.rec", ie
 BOXCH, BOXCH2, BOXCH3 = 0x77 << 32 | 1, 0x77 << 32 | 2, 0x77 << 32 | 3
 
 
-def _export(links: bool = True, actions: bool = True, strings: bool = True) -> Export:
+def _export(links: bool = True, actions: bool = True, strings: bool = True, jung: bool = False) -> Export:
+    """jung: what an export of a Jung eNet Server (firmware 2.4.4) contained in addition (issue #85)."""
     e = Export()
     for name in (META, DEVICE, GROUP, CHANNEL, VALUE, FUNC, BOX, SCENE, CONJ, TERM, OP, iex.REC_ACTION):
         e.table_id(name)  # fixed table IDs, so references can be written before their table
     r = e.ref
     e.add(iex.REC_SERVER, {"address": "i32", "domain": "i64", "serialNumber": "i64", "networkKeyEncrypted": "i64"},
-          [{"address": 7 << 12 | 15 << 8 | 255, "domain": 0x000A12345678, "serialNumber": 0x000A00000001}])
+          [{"address": 7 << 12 | 15 << 8 | 255, "domain": 0x000A12345678, "serialNumber": 0x000A00000001,
+            "networkKeyEncrypted": 0 if jung else None}])  # 0 = no key as well
     e.add(META, {"address": "i32", "deviceTypeID": "str", "serialNumber": "i64"}, [
         {"address": 4, "deviceTypeID": "DVT_DA1M", "serialNumber": 0x000A00000004},
         {"address": 9, "deviceTypeID": "DVT_WS3BG", "serialNumber": 0x000A00000009},
         {"address": None, "deviceTypeID": "DVT_SA1M", "serialNumber": 0x000A0000000F},  # placeholder
-        {"address": 33, "deviceTypeID": "DVT_NEW", "serialNumber": 0x000A00000021}])
+        {"address": 33, "deviceTypeID": "DVT_NEW", "serialNumber": 0x000A00000021},
+        {"address": 44, "deviceTypeID": "DVT_SA1M", "serialNumber": None},  # address without serial number
+        {"address": 21, "deviceTypeID": "DVT_DA1M", "serialNumber": 0x000A00000004}])  # old entry of device 0.0.4
     if strings:
         e.add(iex.REC_STRING, {"string": "str"}, [{"string": "FFFFFFFF"}, {"string": "C0FFEE01"}])
     software = e.collection(r(iex.REC_STRING, 0), r(iex.REC_STRING, 1)) if strings else None
     dev = {"metaData": "i64", "installationArea": "str", "locationUID": "i64", "softwareVersions": "i64",
-           "applicationReleaseVersion": "str"}
+           "applicationReleaseVersion": "str", "applicationRunState": "i32"}
     e.add(DEVICE, dev, [
         {"metaData": r(META, 0), "installationArea": "Kitchen light", "locationUID": 7, "softwareVersions": software,
-         "applicationReleaseVersion": "1.2"},
+         "applicationReleaseVersion": "1.2", "applicationRunState": 1},
         {"metaData": r(META, 1), "locationUID": 8},
         {"metaData": r(META, 2)},
         {"metaData": r(META, 3), "installationArea": "Hall motion"},
-        {"metaData": r(META, 0), "_valid": False}])
+        {"metaData": r(META, 0), "_valid": False}]
+        + ([{"metaData": r(META, 4), "applicationRunState": 1}, {"metaData": r(META, 5), "applicationRunState": 4}]
+           if jung else []))
     e.add(GROUP, {"device": "i64"}, [{"device": r(DEVICE, 0)}, {"device": r(DEVICE, 1)}, {"device": r(DEVICE, 3)}])
     ch = {"parent": "i64", "channelType": "short", "number": "i32", "groupObjectNumberOffset": "i32",
           "interfaceObjectIndex": "i32"}
@@ -114,6 +120,13 @@ def export_path(tmp_path: Path):
         _export(**kwargs).write(path)
         return path
     return make
+
+
+def test_jung_export(export_path) -> None:
+    """Jung eNet Server: key field 0 instead of null, an address without serial number, an old duplicate entry."""
+    installation = iex.read_iex(export_path(jung=True))
+    assert installation["server"]["verschluesselt"] is False
+    assert [g["ia"] for g in installation["geraete"]] == ["0.0.4", "0.0.9", "0.0.33"]
 
 
 def test_server_and_devices(export_path) -> None:
