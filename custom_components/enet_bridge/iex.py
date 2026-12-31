@@ -337,10 +337,17 @@ def read_iex(path):
 
     rooms = {r["uID"]: r["name"] for r in table(REC_LOCATION) if r["_valid"] and r["locationType"] == 3 and r["name"]}
     devices = []
-    for idx, dev in enumerate(table(REC_DEVICE)):
+    dev_table = table(REC_DEVICE)
+    # The same device can appear twice (an old entry left over after it was programmed again, application not
+    # running, applicationRunState != 1): keep the running entry.
+    running_sn = {meta[d["metaData"] & 0xFFFFFFFF]["serialNumber"] for d in dev_table
+                  if d["_valid"] and d.get("applicationRunState") == 1}
+    for idx, dev in enumerate(dev_table):
         m = meta[dev["metaData"] & 0xFFFFFFFF]  # reference: table ID << 32 | index
-        if not dev["_valid"] or m["address"] is None:
-            continue  # placeholder
+        if not dev["_valid"] or m["address"] is None or m["serialNumber"] is None:
+            continue  # placeholder; an address without serial number cannot be reached (pair the device again)
+        if dev.get("applicationRunState") != 1 and m["serialNumber"] in running_sn:
+            continue
         typ = m["deviceTypeID"]
         desc, role, channels = DEVICE_TYPES.get(typ, (tr("unbekannt"), "unbekannt", []))
         exp = sorted(chans_by_dev.get(idx, []), key=lambda k: k["nr"])
@@ -439,7 +446,8 @@ def read_iex(path):
     devices = _key_links(devices, funcs, funcs_blb, chans, groups, ia_by_dev, box_funcs, tab_func, tab_box)
     return {
         "server": {"ia": ia_str(srv["address"]), "domain": sn_hex(srv["domain"]), "sn": sn_hex(srv["serialNumber"]),
-                   "verschluesselt": srv["networkKeyEncrypted"] is not None},
+                   # no key: null, or 0 (Jung eNet Server firmware 2.4.4, all devices security mode 0)
+                   "verschluesselt": srv["networkKeyEncrypted"] not in (None, 0)},
         "geraete": devices,
         "szenen": scenes,
         "esp": _links(raw, table, collection, funcs, chans, groups, ia_by_dev, scene_ref, devices),
