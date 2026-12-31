@@ -75,3 +75,31 @@ async def test_query_result_does_not_start_a_movement(hass: HomeAssistant, setup
     _report(sim, 60, source="poll", pos_raw=153, slat_raw=128)
     await wait_for(hass, lambda: hass.states.get("cover.blind").attributes.get("current_position") == 40, "40 %")
     assert hass.states.get("cover.blind").state == "open"
+
+
+async def test_awning_open_means_extended(hass: HomeAssistant, setup_integration, sim: BridgeSim) -> None:
+    """Awning (operating mode MARQUEE): the actuator counts from retracted (0 %) to extended (100 %); in HA an
+    extended awning is open, so open/close drive it down/up and the position is not inverted."""
+    from unittest.mock import PropertyMock
+
+    from custom_components.enet_bridge.cover import EnetBlind
+
+    with patch.object(EnetBlind, "_mode", new_callable=PropertyMock, return_value="MARQUEE"):
+        _report(sim, 30)  # extending
+        await _state(hass, "opening")
+        _report(sim, 100)
+        await _state(hass, "open")
+        assert hass.states.get("cover.blind").attributes["current_position"] == 100
+        _report(sim, 60)
+        await _state(hass, "closing")
+        _report(sim, 0)
+        await _state(hass, "closed")
+
+        covers = len(sim.sent("cover"))
+        await hass.services.async_call("cover", "open_cover", {"entity_id": "cover.blind"}, blocking=True)
+        await hass.services.async_call("cover", "close_cover", {"entity_id": "cover.blind"}, blocking=True)
+        await hass.services.async_call("cover", "set_cover_position", {"entity_id": "cover.blind", "position": 25},
+                                       blocking=True)
+        sent = sim.sent("cover")[covers:]
+        assert [c["action"] for c in sent] == ["down", "up", "position"]
+        assert sent[2]["raw"] == round(25 * 2.55)  # 25 % extended, not 75 %

@@ -2,9 +2,12 @@
 
 Tested with a Gira 5427 00 (office, 2026-11-13). The actuator tracks its position only after the travel time has been
 written once (as the eNet Server does when commissioning – pair.py writes it after pairing). The actuator counts the position from the top (0 % = fully
-up, 100 % = fully down), HA from the bottom (100 = open) – converted here, as is the slat. Commands via the bridge
-command "cover" (firmware 0.8.20 or later): up/down GO 2, stop GO 4, position GO 5, slat GO 6; state from the travel
-info (GO 10), position (GO 12) and slat (GO 13); after a command the bridge polls at staggered intervals.
+up, 100 % = fully down), HA from the bottom (100 = open) – converted here, as is the slat (actuator 0 % = open,
+100 % = closed). An awning counts from retracted (0 %) to extended (100 %, Gira eNet system manual,
+"Behangpositionen"); in HA it is open when extended, so its position is not converted and open/close drive it
+down/up. Commands via the bridge command "cover" (firmware 0.8.20 or later): up/down GO 2, stop GO 4, position GO 5,
+slat GO 6; state from the travel info (GO 10), position (GO 12) and slat (GO 13); after a command the bridge polls at
+staggered intervals.
 
 The channel's operating mode (parameter OPMODE, read with the other actuator parameters) decides the device class and
 whether slats exist: almost all installations run their actuators as roller shutters (SHUTTER), where the slat
@@ -77,6 +80,15 @@ class EnetBlind(EnetEntity, CoverEntity, RestoreEntity):
         return None
 
     @property
+    def _awning(self) -> bool:
+        """Awning: open in HA = extended = actuator direction down (the actuator's 0 % is retracted)."""
+        return self._mode == "MARQUEE"
+
+    def _ha_position(self, real: float) -> int:
+        """Actuator position (0 % = top / retracted) → HA position (100 = open)."""
+        return round(real) if self._awning else 100 - round(real)
+
+    @property
     def _has_slats(self) -> bool:
         return self._mode in (None, "BLINDS")
 
@@ -117,7 +129,7 @@ class EnetBlind(EnetEntity, CoverEntity, RestoreEntity):
 
     @property
     def current_cover_position(self) -> int | None:
-        return 100 - round(self._real_position()) if self._z.known else None
+        return self._ha_position(self._real_position()) if self._z.known else None
 
     @property
     def current_cover_tilt_position(self) -> int | None:
@@ -127,15 +139,15 @@ class EnetBlind(EnetEntity, CoverEntity, RestoreEntity):
 
     @property
     def is_closed(self) -> bool | None:
-        return round(self._real_position()) >= 100 if self._z.known else None
+        return self._ha_position(self._real_position()) <= 0 if self._z.known else None
 
     @property
     def is_opening(self) -> bool:
-        return self._z.motion == MOVING_UP
+        return self._z.motion == (MOVING_DOWN if self._awning else MOVING_UP)
 
     @property
     def is_closing(self) -> bool:
-        return self._z.motion == MOVING_DOWN
+        return self._z.motion == (MOVING_UP if self._awning else MOVING_DOWN)
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -182,19 +194,22 @@ class EnetBlind(EnetEntity, CoverEntity, RestoreEntity):
         self.async_write_ha_state()
 
     async def async_open_cover(self, **kwargs: Any) -> None:
-        await self._send("up")
-        self._moving(MOVING_UP)
+        await self._drive(down=self._awning)
 
     async def async_close_cover(self, **kwargs: Any) -> None:
-        await self._send("down")
-        self._moving(MOVING_DOWN)
+        await self._drive(down=not self._awning)
+
+    async def _drive(self, down: bool) -> None:
+        await self._send("down" if down else "up")
+        self._moving(MOVING_DOWN if down else MOVING_UP)
 
     async def async_stop_cover(self, **kwargs: Any) -> None:
         await self._send("stop")
         self._moving(None)
 
     async def async_set_cover_position(self, **kwargs: Any) -> None:
-        real = 100 - int(kwargs[ATTR_POSITION])  # actuator: 0 % = top
+        pos = int(kwargs[ATTR_POSITION])
+        real = pos if self._awning else 100 - pos  # actuator: 0 % = top / retracted
         raw = self._actuator_target(real)
         target = round(raw / 2.55)
         await self._send("position", raw=raw)

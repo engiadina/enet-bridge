@@ -196,7 +196,9 @@ def special_name(ident: str, kind: str | None) -> str | None:
     idx = int(m.group(2) or m.group(3))
     func = _language(SPECIAL_FUNCTIONS[idx - idx % 2])
     if ident.startswith("PSN"):
-        return f"{func}: " + ("Priorität" if german() else "priority")
+        # 0 = overridden by any later command, 1 = highest, 2–4 lower (Gira eNet system manual, scene parameters)
+        return f"{func}: " + ("Priorität (0 = ohne Vorrang, 1 = höchste)" if german()
+                              else "priority (0 = no precedence, 1 = highest)")
     call = ("aufrufen" if german() else "call") if idx % 2 == 0 else ("aufheben" if german() else "cancel")
     value = _language(SPECIAL_VALUE.get(kind or "", ("Wert", "Value"))) if ident.startswith("SCV1") \
         else ("Lamellenstellung" if german() else "Slat position")
