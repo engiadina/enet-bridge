@@ -239,8 +239,11 @@ number the device reported, so support can be added.
 
 1. Optional: make a Home Assistant backup – it contains the installation (devices, keys of the domain, scenes,
    assignments).
-2. *Settings → Devices & services → eNet Bridge → ⋮ → Delete*.
-3. If installed through HACS: remove *eNet Bridge* in HACS as well and restart Home Assistant.
+2. Devices on which *Local operation* or *Manual commissioning* is switched off: switch it on again first, or
+   delete these devices in Home Assistant. Without a server or the bridge they can no longer be reset to factory
+   settings at the device and cannot be paired again.
+3. *Settings → Devices & services → eNet Bridge → ⋮ → Delete*.
+4. If installed through HACS: remove *eNet Bridge* in HACS as well and restart Home Assistant.
 
 What stays: the eNet devices keep their configuration – rockers linked directly to actuators keep working, everything
 the bridge did (server keys, scenes, states in Home Assistant) stops. Deleting the integration does **not** reset the

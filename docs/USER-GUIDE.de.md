@@ -242,8 +242,11 @@ enthalten die Produktnummer, die das Gerät gemeldet hat, damit es unterstützt 
 
 1. Optional: ein Home-Assistant-Backup machen – es enthält die Anlage (Geräte, Schlüssel der Domäne, Szenen,
    Zuordnungen).
-2. *Einstellungen → Geräte & Dienste → eNet Bridge → ⋮ → Löschen*.
-3. Bei Installation über HACS: *eNet Bridge* auch in HACS entfernen und Home Assistant neu starten.
+2. Geräte, bei denen *Lokale Bedienung* oder *Manuelle Inbetriebnahme* ausgeschaltet ist: vorher wieder einschalten
+   oder diese Geräte in Home Assistant löschen. Ohne Server oder Bridge lassen sie sich am Gerät nicht mehr auf
+   Werkszustand zurücksetzen und nicht neu einlernen.
+3. *Einstellungen → Geräte & Dienste → eNet Bridge → ⋮ → Löschen*.
+4. Bei Installation über HACS: *eNet Bridge* auch in HACS entfernen und Home Assistant neu starten.
 
 Was bleibt: Die eNet-Geräte behalten ihre Konfiguration – direkt mit Aktoren verknüpfte Wippen funktionieren weiter,
 alles, was die Bridge übernommen hat (Server-Tasten, Szenen, Zustände in Home Assistant), entfällt. Das Löschen der
