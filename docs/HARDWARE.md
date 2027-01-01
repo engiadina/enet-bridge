@@ -223,7 +223,7 @@ of Nabu Casa's USB bridge, and the ESP32-S3 has a USB bootloader in ROM, so this
 
 **Known limitations**
 
-- Tested in one installation so far – reports are welcome.
+- Tested in two installations so far – reports are welcome.
 - Converting and updating need the stick at the Home Assistant host (USB), not over the network (ser2net).
 - The stick keeps its internal antenna; place it as described below, a USB extension helps.
 - There is no frequency correction to calibrate on this stick; the *frequency correction* sensor stays empty.
