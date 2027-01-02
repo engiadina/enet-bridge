@@ -430,6 +430,12 @@
   },
   "options": {
     "step": {
+      "init": {
+        "title": "eNet-Anlage",
+        "menu_options": {
+          "entfernen": "Gerät entfernen"
+        }
+      },
       "entfernen": {
         "title": "Gerät entfernen",
         "description": "Welches Gerät soll aus der Anlage entfernt werden? Es wird dabei auf Werkszustand zurückgesetzt.",

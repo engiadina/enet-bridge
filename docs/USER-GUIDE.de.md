@@ -102,7 +102,7 @@ am Rechner flashen, an dem sie angeschlossen ist.
 
 Den Port kann man später ändern, ohne etwas zu verlieren: *⋮ → Neu konfigurieren*.
 
-**Konfigurieren** (Knopf *Konfigurieren* der Integration) öffnet **Gerät entfernen**: ein Gerät wählen; der Dialog
+**Konfigurieren** (Knopf *Konfigurieren* der Integration) bietet derzeit einen Dialog, **Gerät entfernen**: ein Gerät wählen; der Dialog
 zeigt, was sonst betroffen ist (Verknüpfungen in Aktoren und Sendern, Szenen), nach dem Bestätigen wird das Gerät auf
 Werkszustand zurückgesetzt und entfernt.
 

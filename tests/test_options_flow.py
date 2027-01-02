@@ -122,7 +122,7 @@ async def test_add_device_not_loaded(hass: HomeAssistant) -> None:
     assert result["reason"] == "nicht_geladen"
 
 
-# --- Options: start ------------------------------------------------------------------------------------------------
+# --- Options: menu -------------------------------------------------------------------------------------------------
 
 async def test_options_not_loaded(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(domain=DOMAIN, unique_id="000a12345678", data={CONF_PORT: "/dev/bridge"})
@@ -133,10 +133,11 @@ async def test_options_not_loaded(hass: HomeAssistant) -> None:
 
 
 async def _options(hass: HomeAssistant, entry: MockConfigEntry, choice: str) -> dict:
-    """"Configure" opens "remove device" directly (transmitters are assigned on their device page)."""
+    """"Configure" shows a menu (transmitters are assigned on their device page)."""
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["type"] is FlowResultType.FORM and result["step_id"] == choice == "entfernen"
-    return result
+    assert result["type"] is FlowResultType.MENU
+    assert result["menu_options"] == ["entfernen"]
+    return await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": choice})
 
 
 # --- Options: remove a device --------------------------------------------------------------------------------------

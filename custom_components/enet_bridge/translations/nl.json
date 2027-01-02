@@ -430,6 +430,12 @@
   },
   "options": {
     "step": {
+      "init": {
+        "title": "eNet-installatie",
+        "menu_options": {
+          "entfernen": "Apparaat verwijderen"
+        }
+      },
       "entfernen": {
         "title": "Apparaat verwijderen",
         "description": "Welk apparaat moet uit de installatie worden verwijderd? Het wordt teruggezet naar de fabrieksinstellingen.",

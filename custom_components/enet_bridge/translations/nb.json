@@ -430,6 +430,12 @@
   },
   "options": {
     "step": {
+      "init": {
+        "title": "eNet-anlegg",
+        "menu_options": {
+          "entfernen": "Fjern enhet"
+        }
+      },
       "entfernen": {
         "title": "Fjern enhet",
         "description": "Hvilken enhet skal fjernes fra anlegget? Den tilbakestilles til fabrikkinnstilling.",

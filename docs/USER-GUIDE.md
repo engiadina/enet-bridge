@@ -102,7 +102,7 @@ computer it is attached to.
 
 The port can be changed later without losing anything: *⋮ → Reconfigure*.
 
-**Configure** (the integration's *Configure* button) opens **Remove device**: choose a device; the dialog lists what
+**Configure** (the integration's *Configure* button) currently offers one dialog, **Remove device**: choose a device; the dialog lists what
 else is affected (links in actuators and transmitters, scenes), and after confirming the device is reset to factory
 state and removed.
 

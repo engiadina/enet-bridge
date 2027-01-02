@@ -338,8 +338,8 @@ class AddDevice(ConfigSubentryFlow):
 
 
 class EnetOptionsFlow(OptionsFlow):
-    """"Configure" on the eNet installation: remove device (with overview and confirm). Transmitters are assigned on
-    their device page (select.py)."""
+    """"Configure" on the eNet installation: menu – remove device (with overview and confirm). Transmitters are
+    assigned on their device page (select.py)."""
 
     def __init__(self) -> None:
         self._sn: str | None = None
@@ -358,7 +358,7 @@ class EnetOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if self._hub() is None:
             return self.async_abort(reason="nicht_geladen")
-        return await self.async_step_entfernen()
+        return self.async_show_menu(step_id="init", menu_options=["entfernen"])
 
     async def async_step_entfernen(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         hub = self._hub()

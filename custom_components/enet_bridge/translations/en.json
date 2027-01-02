@@ -430,6 +430,12 @@
   },
   "options": {
     "step": {
+      "init": {
+        "title": "eNet installation",
+        "menu_options": {
+          "entfernen": "Remove device"
+        }
+      },
       "entfernen": {
         "title": "Remove device",
         "description": "Which device should be removed from the installation? It is reset to factory state.",
