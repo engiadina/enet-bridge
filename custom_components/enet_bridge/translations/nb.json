@@ -433,7 +433,6 @@
       "init": {
         "title": "eNet-anlegg",
         "menu_options": {
-          "sender": "Konfigurer sender",
           "entfernen": "Fjern enhet"
         }
       },
@@ -456,78 +455,10 @@
         "data_description": {
           "verstanden": "Påkrevd for å fjerne enheten."
         }
-      },
-      "sender": {
-        "title": "Konfigurer sender",
-        "description": "Hvilken hånd- eller veggsender skal konfigureres?",
-        "data": {
-          "geraet": "Sender"
-        },
-        "data_description": {
-          "geraet": "Bare sendere i dette anlegget vises."
-        }
-      },
-      "betriebsart": {
-        "title": "{name}: vipper",
-        "description": "Modus per vippe (vippe 1 = taster 1/2, vippe 2 = taster 3/4 …).\n\n- **Vippe**: slår av/på og dimmer de valgte lampene direkte, tilbakemelding fra lampene.\n- **Enkelttaster**: hver tast melder til broen (grønn LED) og utløser en eNet-scene, en broscene eller bare en hendelse for automasjoner i Home Assistant.",
-        "data": {
-          "wippe_1": "Vippe 1 (taster 1/2)",
-          "wippe_2": "Vippe 2 (taster 3/4)",
-          "wippe_3": "Vippe 3 (taster 5/6)",
-          "wippe_4": "Vippe 4 (taster 7/8)"
-        },
-        "data_description": {
-          "wippe_1": "Vippe: lamper direkte; enkelttaster: scene eller hendelse per tast.",
-          "wippe_2": "Vippe: lamper direkte; enkelttaster: scene eller hendelse per tast.",
-          "wippe_3": "Vippe: lamper direkte; enkelttaster: scene eller hendelse per tast.",
-          "wippe_4": "Vippe: lamper direkte; enkelttaster: scene eller hendelse per tast."
-        }
-      },
-      "details": {
-        "title": "{name}: tilordning",
-        "description": "Lamper for vippene eller handling for hver enkelttast. Hvis modus eller lamper endres, programmeres senderen etterpå (trykk på en tast på den); en endret handling trenger bare broen. Home Assistant-lamper (andre integrasjoner) slås av/på og dimmes av Home Assistant; broen bekrefter vippen (grønn LED, bare så lenge ingen eNet Server kjører).",
-        "data": {
-          "lampen_1": "Vippe 1: eNet-aktuatorer",
-          "ha_lampen_1": "Vippe 1: Home Assistant-lamper",
-          "lampen_2": "Vippe 2: eNet-aktuatorer",
-          "ha_lampen_2": "Vippe 2: Home Assistant-lamper",
-          "lampen_3": "Vippe 3: eNet-aktuatorer",
-          "ha_lampen_3": "Vippe 3: Home Assistant-lamper",
-          "lampen_4": "Vippe 4: eNet-aktuatorer",
-          "ha_lampen_4": "Vippe 4: Home Assistant-lamper",
-          "taste_1": "Tast 1",
-          "taste_2": "Tast 2",
-          "taste_3": "Tast 3",
-          "taste_4": "Tast 4",
-          "taste_5": "Tast 5",
-          "taste_6": "Tast 6",
-          "taste_7": "Tast 7",
-          "taste_8": "Tast 8"
-        },
-        "data_description": {
-          "lampen_1": "eNet-aktuatorer som denne vippen slår av/på og dimmer direkte.",
-          "ha_lampen_1": "Lamper fra andre integrasjoner; Home Assistant styrer dem når vippen trykkes.",
-          "lampen_2": "eNet-aktuatorer som denne vippen slår av/på og dimmer direkte.",
-          "ha_lampen_2": "Lamper fra andre integrasjoner; Home Assistant styrer dem når vippen trykkes.",
-          "lampen_3": "eNet-aktuatorer som denne vippen slår av/på og dimmer direkte.",
-          "ha_lampen_3": "Lamper fra andre integrasjoner; Home Assistant styrer dem når vippen trykkes.",
-          "lampen_4": "eNet-aktuatorer som denne vippen slår av/på og dimmer direkte.",
-          "ha_lampen_4": "Lamper fra andre integrasjoner; Home Assistant styrer dem når vippen trykkes.",
-          "taste_1": "Hva denne tasten utløser: en eNet-scene, en bro-scene eller bare en hendelse for automasjoner.",
-          "taste_2": "Hva denne tasten utløser: en eNet-scene, en bro-scene eller bare en hendelse for automasjoner.",
-          "taste_3": "Hva denne tasten utløser: en eNet-scene, en bro-scene eller bare en hendelse for automasjoner.",
-          "taste_4": "Hva denne tasten utløser: en eNet-scene, en bro-scene eller bare en hendelse for automasjoner.",
-          "taste_5": "Hva denne tasten utløser: en eNet-scene, en bro-scene eller bare en hendelse for automasjoner.",
-          "taste_6": "Hva denne tasten utløser: en eNet-scene, en bro-scene eller bare en hendelse for automasjoner.",
-          "taste_7": "Hva denne tasten utløser: en eNet-scene, en bro-scene eller bare en hendelse for automasjoner.",
-          "taste_8": "Hva denne tasten utløser: en eNet-scene, en bro-scene eller bare en hendelse for automasjoner."
-        }
       }
     },
     "progress": {
-      "laeuft": "Fjerner enhet … (for en sender: trykk på en tast på den nå)",
-      "programmieren": "Programmerer sender … trykk på en tast på den nå (vekke) og hold den i nærheten i omtrent ett minutt.",
-      "uebertragen": "Overfører tilordning til broen …"
+      "laeuft": "Fjerner enhet … (for en sender: trykk på en tast på den nå)"
     },
     "error": {
       "nicht_bestaetigt": "Bekreft først."
@@ -536,10 +467,7 @@
       "entfernt": "{name} er fjernet.",
       "entfernt_offen": "{name} er fjernet fra anlegget. Gjenstår: {offen}",
       "fehlgeschlagen": "Fjerning mislyktes: {fehler}",
-      "nicht_geladen": "eNet-anlegget er ikke lastet (er broen tilkoblet?).",
-      "belegt": "{name}: tilordning tatt i bruk (bare broen, senderen er uendret).",
-      "belegt_programmiert": "{name}: sender programmert og tilordning tatt i bruk.",
-      "keine_sender": "Det finnes ingen sender i anlegget."
+      "nicht_geladen": "eNet-anlegget er ikke lastet (er broen tilkoblet?)."
     }
   },
   "exceptions": {
@@ -627,14 +555,6 @@
           "nicht_entfernt": "Ikke alt ble fjernet: {fehler}",
           "erledigt": "Ferdig."
         }
-      }
-    }
-  },
-  "selector": {
-    "wippen_art": {
-      "options": {
-        "wippe": "Vippe (slår av/på og dimmer lys direkte)",
-        "tasten": "To enkelttaster (servertaster, grønn LED)"
       }
     }
   }

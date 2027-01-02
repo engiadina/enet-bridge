@@ -433,7 +433,6 @@
       "init": {
         "title": "eNet installation",
         "menu_options": {
-          "sender": "Configure sender",
           "entfernen": "Remove device"
         }
       },
@@ -456,78 +455,10 @@
         "data_description": {
           "verstanden": "Required to remove the device."
         }
-      },
-      "sender": {
-        "title": "Configure sender",
-        "description": "Which hand-held or wall sender should be configured?",
-        "data": {
-          "geraet": "Sender"
-        },
-        "data_description": {
-          "geraet": "Only senders of this installation are listed."
-        }
-      },
-      "betriebsart": {
-        "title": "{name}: rockers",
-        "description": "Mode per rocker (rocker 1 = keys 1/2, rocker 2 = keys 3/4 …).\n\n- **Rocker**: switches/dims the selected lamps directly, feedback from the lamps.\n- **Single keys**: each key reports to the bridge (green LED) and triggers an eNet scene, a bridge scene or just an event for Home Assistant automations.",
-        "data": {
-          "wippe_1": "Rocker 1 (keys 1/2)",
-          "wippe_2": "Rocker 2 (keys 3/4)",
-          "wippe_3": "Rocker 3 (keys 5/6)",
-          "wippe_4": "Rocker 4 (keys 7/8)"
-        },
-        "data_description": {
-          "wippe_1": "Rocker: lamps directly; single keys: scene or event per key.",
-          "wippe_2": "Rocker: lamps directly; single keys: scene or event per key.",
-          "wippe_3": "Rocker: lamps directly; single keys: scene or event per key.",
-          "wippe_4": "Rocker: lamps directly; single keys: scene or event per key."
-        }
-      },
-      "details": {
-        "title": "{name}: assignment",
-        "description": "Lamps of the rockers or action of each single key. If mode or lamps change, the sender is programmed afterwards (press a key on it); a changed action only needs the bridge. Home Assistant lamps (other integrations) are switched and dimmed by Home Assistant; the bridge acknowledges the rocker (green LED, only while no eNet Server is running).",
-        "data": {
-          "lampen_1": "Rocker 1: eNet actuators",
-          "ha_lampen_1": "Rocker 1: Home Assistant lamps",
-          "lampen_2": "Rocker 2: eNet actuators",
-          "ha_lampen_2": "Rocker 2: Home Assistant lamps",
-          "lampen_3": "Rocker 3: eNet actuators",
-          "ha_lampen_3": "Rocker 3: Home Assistant lamps",
-          "lampen_4": "Rocker 4: eNet actuators",
-          "ha_lampen_4": "Rocker 4: Home Assistant lamps",
-          "taste_1": "Key 1",
-          "taste_2": "Key 2",
-          "taste_3": "Key 3",
-          "taste_4": "Key 4",
-          "taste_5": "Key 5",
-          "taste_6": "Key 6",
-          "taste_7": "Key 7",
-          "taste_8": "Key 8"
-        },
-        "data_description": {
-          "lampen_1": "eNet actuators this rocker switches and dims directly.",
-          "ha_lampen_1": "Lamps of other integrations; Home Assistant switches them when the rocker is pressed.",
-          "lampen_2": "eNet actuators this rocker switches and dims directly.",
-          "ha_lampen_2": "Lamps of other integrations; Home Assistant switches them when the rocker is pressed.",
-          "lampen_3": "eNet actuators this rocker switches and dims directly.",
-          "ha_lampen_3": "Lamps of other integrations; Home Assistant switches them when the rocker is pressed.",
-          "lampen_4": "eNet actuators this rocker switches and dims directly.",
-          "ha_lampen_4": "Lamps of other integrations; Home Assistant switches them when the rocker is pressed.",
-          "taste_1": "What this key does: an eNet scene, a bridge scene or only an event for automations.",
-          "taste_2": "What this key does: an eNet scene, a bridge scene or only an event for automations.",
-          "taste_3": "What this key does: an eNet scene, a bridge scene or only an event for automations.",
-          "taste_4": "What this key does: an eNet scene, a bridge scene or only an event for automations.",
-          "taste_5": "What this key does: an eNet scene, a bridge scene or only an event for automations.",
-          "taste_6": "What this key does: an eNet scene, a bridge scene or only an event for automations.",
-          "taste_7": "What this key does: an eNet scene, a bridge scene or only an event for automations.",
-          "taste_8": "What this key does: an eNet scene, a bridge scene or only an event for automations."
-        }
       }
     },
     "progress": {
-      "laeuft": "Removing device … (for a sender, press a key on it now)",
-      "programmieren": "Programming sender … press a key on it now (wake up) and keep it nearby for about a minute.",
-      "uebertragen": "Transferring assignment to the bridge …"
+      "laeuft": "Removing device … (for a sender, press a key on it now)"
     },
     "error": {
       "nicht_bestaetigt": "Please confirm first."
@@ -536,10 +467,7 @@
       "entfernt": "{name} has been removed.",
       "entfernt_offen": "{name} has been removed from the installation. Open: {offen}",
       "fehlgeschlagen": "Removing failed: {fehler}",
-      "nicht_geladen": "The eNet installation is not loaded (bridge connected?).",
-      "belegt": "{name}: assignment applied (bridge only, sender unchanged).",
-      "belegt_programmiert": "{name}: sender programmed and assignment applied.",
-      "keine_sender": "There is no sender in the installation."
+      "nicht_geladen": "The eNet installation is not loaded (bridge connected?)."
     }
   },
   "exceptions": {
@@ -627,14 +555,6 @@
           "nicht_entfernt": "Not everything removed: {fehler}",
           "erledigt": "Done."
         }
-      }
-    }
-  },
-  "selector": {
-    "wippen_art": {
-      "options": {
-        "wippe": "Rocker (switches/dims lights directly)",
-        "tasten": "Two single buttons (server buttons, green LED)"
       }
     }
   }

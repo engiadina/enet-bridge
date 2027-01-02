@@ -2,10 +2,8 @@
 page) – queued on the device page, written with "Program transmitter", actions stored in the bridge only."""
 from __future__ import annotations
 
-import pytest
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.enet_bridge import sender
 
@@ -25,20 +23,6 @@ def _transmitter_entry() -> dict:
     return next(g for g in make_installation()["geraete"] if g["sn"] == SENDER_SN)
 
 
-def test_needs_programming() -> None:
-    g = _transmitter_entry()
-    old = sender.assignment(g)
-    assert not sender.needs_programming(g, old)
-    lamp = {**old, 1: {"art": "wippe", "ziele": [{"ia": "0.0.4", "ch": 1}]}}
-    assert sender.needs_programming(g, lamp)  # lamps of a rocker
-    assert sender.needs_programming(g, {1: {"art": "tasten", "tasten": {}}})  # operating mode
-    assert sender.needs_programming(g, {**old, 2: {"art": "wippe", "ziele": []}})  # rocker not yet programmed
-    ha = {1: {"art": "wippe", "ziele": [], "ha_ziele": ["light.garden"]}}
-    assert sender.needs_programming(g, ha)  # the bridge's answer is added
-    g["tasten"] = sender.keys_from(g, ha)
-    assert not sender.needs_programming(g, {1: {"art": "wippe", "ziele": [], "ha_ziele": ["light.porch"]}})
-
-
 def test_planned_assignment_and_lamps() -> None:
     g = _transmitter_entry()
     g["geplant"] = {"1": "tasten", "2": "frei"}
@@ -49,7 +33,7 @@ def test_planned_assignment_and_lamps() -> None:
     sender.queue_lamps(g, 1, ["0.0.4/1", "light.garden", "0.0.4/1"])
     assert g["geplant_lampen"] == {"1": ["0.0.4/1", "light.garden"]} and sender.pending(g)
     assert sender.rocker_lamps(g, 1) == ["0.0.4/1", "light.garden"]
-    assert sender.lamp_choices(g, 1) == 3 and not sender.complex_(g, 1)
+    assert sender.lamp_choices(g, 1) == 3
     assert sender.unlink_lamps(["0.0.4/1", "switch.fan"]) == ([{"ia": "0.0.4", "ch": 1}], ["switch.fan"])
     sender.queue_lamps(g, 1, [])  # back to the programmed state: nothing queued
     assert "geplant_lampen" not in g and not sender.pending(g)
@@ -62,9 +46,6 @@ def test_ha_lamps_change_without_programming() -> None:
     sender.queue_lamps(g, 1, ["light.porch"])  # still only HA lamps: effective at once
     assert "geplant_lampen" not in g
     assert next(t for t in g["tasten"] if t["art"] == "wippe")["ha_ziele"] == ["light.porch"]
-    assigned = {1: {"art": "wippe", "ziele": [], "ha_ziele": ["light.hall"]}}
-    sender.apply_ha_targets(g, assigned)
-    assert next(t for t in g["tasten"] if t["art"] == "wippe")["ha_ziele"] == ["light.hall"]
 
 
 async def test_prepare_new_keys_avoids_used_gas(hass: HomeAssistant, setup_integration) -> None:
@@ -137,10 +118,9 @@ async def test_lamp_of_a_rocker_from_the_device_page(hass: HomeAssistant, setup_
     assert hass.states.get("select.wall_switch_rocker_1_actuator_2") is not None  # the next lamp can be chosen
 
 
-async def test_mode_change_refused_for_a_complex_rocker(hass: HomeAssistant, setup_integration) -> None:
-    hub = setup_integration.runtime_data
-    g = next(g for g in hub.installation["geraete"] if g["sn"] == SENDER_SN)
-    many = [{"ia": "0.0.4", "ch": 1}] * (sender.LAMP_SIDE + 1)
+def test_rocker_with_many_lamps() -> None:
+    """No limit on the device page: one more "Lamp i" than the rocker has lamps (before: 10, more only in a dialog)."""
+    g = _transmitter_entry()
+    many = [{"ia": "0.0.4", "ch": c} for c in range(1, 13)]
     g["tasten"] = sender.keys_from(g, {1: {"art": "wippe", "ziele": many}})
-    with pytest.raises(HomeAssistantError):
-        await _select(hass, "select.wall_switch_rocker_1_mode", "tasten")
+    assert len(sender.rocker_lamps(g, 1)) == 12 and sender.lamp_choices(g, 1) == 13

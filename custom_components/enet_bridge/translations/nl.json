@@ -433,7 +433,6 @@
       "init": {
         "title": "eNet-installatie",
         "menu_options": {
-          "sender": "Zender configureren",
           "entfernen": "Apparaat verwijderen"
         }
       },
@@ -456,78 +455,10 @@
         "data_description": {
           "verstanden": "Vereist om het apparaat te verwijderen."
         }
-      },
-      "sender": {
-        "title": "Zender configureren",
-        "description": "Welke hand- of wandzender moet worden geconfigureerd?",
-        "data": {
-          "geraet": "Zender"
-        },
-        "data_description": {
-          "geraet": "Alleen zenders van deze installatie worden getoond."
-        }
-      },
-      "betriebsart": {
-        "title": "{name}: wippen",
-        "description": "Modus per wip (wip 1 = toetsen 1/2, wip 2 = toetsen 3/4 …).\n\n- **Wip**: schakelt/dimt de gekozen lampen direct, terugmelding van de lampen.\n- **Losse toetsen**: elke toets meldt zich bij de bridge (groene LED) en activeert een eNet-scène, een bridgescène of alleen een gebeurtenis voor Home Assistant-automatiseringen.",
-        "data": {
-          "wippe_1": "Wip 1 (toetsen 1/2)",
-          "wippe_2": "Wip 2 (toetsen 3/4)",
-          "wippe_3": "Wip 3 (toetsen 5/6)",
-          "wippe_4": "Wip 4 (toetsen 7/8)"
-        },
-        "data_description": {
-          "wippe_1": "Wip: lampen direct; losse toetsen: scène of gebeurtenis per toets.",
-          "wippe_2": "Wip: lampen direct; losse toetsen: scène of gebeurtenis per toets.",
-          "wippe_3": "Wip: lampen direct; losse toetsen: scène of gebeurtenis per toets.",
-          "wippe_4": "Wip: lampen direct; losse toetsen: scène of gebeurtenis per toets."
-        }
-      },
-      "details": {
-        "title": "{name}: toewijzing",
-        "description": "Lampen van de wippen of actie van elke losse toets. Als modus of lampen veranderen, wordt de zender daarna geprogrammeerd (druk er een toets op); een gewijzigde actie heeft alleen de bridge nodig. Home Assistant-lampen (andere integraties) worden door Home Assistant geschakeld en gedimd; de bridge bevestigt de wip (groene LED, alleen zolang er geen eNet Server draait).",
-        "data": {
-          "lampen_1": "Wip 1: eNet-actoren",
-          "ha_lampen_1": "Wip 1: Home Assistant-lampen",
-          "lampen_2": "Wip 2: eNet-actoren",
-          "ha_lampen_2": "Wip 2: Home Assistant-lampen",
-          "lampen_3": "Wip 3: eNet-actoren",
-          "ha_lampen_3": "Wip 3: Home Assistant-lampen",
-          "lampen_4": "Wip 4: eNet-actoren",
-          "ha_lampen_4": "Wip 4: Home Assistant-lampen",
-          "taste_1": "Toets 1",
-          "taste_2": "Toets 2",
-          "taste_3": "Toets 3",
-          "taste_4": "Toets 4",
-          "taste_5": "Toets 5",
-          "taste_6": "Toets 6",
-          "taste_7": "Toets 7",
-          "taste_8": "Toets 8"
-        },
-        "data_description": {
-          "lampen_1": "eNet-actoren die deze wip direct schakelt en dimt.",
-          "ha_lampen_1": "Lampen van andere integraties; Home Assistant schakelt ze als de wip wordt ingedrukt.",
-          "lampen_2": "eNet-actoren die deze wip direct schakelt en dimt.",
-          "ha_lampen_2": "Lampen van andere integraties; Home Assistant schakelt ze als de wip wordt ingedrukt.",
-          "lampen_3": "eNet-actoren die deze wip direct schakelt en dimt.",
-          "ha_lampen_3": "Lampen van andere integraties; Home Assistant schakelt ze als de wip wordt ingedrukt.",
-          "lampen_4": "eNet-actoren die deze wip direct schakelt en dimt.",
-          "ha_lampen_4": "Lampen van andere integraties; Home Assistant schakelt ze als de wip wordt ingedrukt.",
-          "taste_1": "Wat deze toets doet: een eNet-scène, een bridge-scène of alleen een gebeurtenis voor automatiseringen.",
-          "taste_2": "Wat deze toets doet: een eNet-scène, een bridge-scène of alleen een gebeurtenis voor automatiseringen.",
-          "taste_3": "Wat deze toets doet: een eNet-scène, een bridge-scène of alleen een gebeurtenis voor automatiseringen.",
-          "taste_4": "Wat deze toets doet: een eNet-scène, een bridge-scène of alleen een gebeurtenis voor automatiseringen.",
-          "taste_5": "Wat deze toets doet: een eNet-scène, een bridge-scène of alleen een gebeurtenis voor automatiseringen.",
-          "taste_6": "Wat deze toets doet: een eNet-scène, een bridge-scène of alleen een gebeurtenis voor automatiseringen.",
-          "taste_7": "Wat deze toets doet: een eNet-scène, een bridge-scène of alleen een gebeurtenis voor automatiseringen.",
-          "taste_8": "Wat deze toets doet: een eNet-scène, een bridge-scène of alleen een gebeurtenis voor automatiseringen."
-        }
       }
     },
     "progress": {
-      "laeuft": "Apparaat wordt verwijderd … (bij een zender: druk er nu een toets op)",
-      "programmieren": "Zender wordt geprogrammeerd … druk er nu een toets op (wekken) en houd hem ongeveer een minuut in de buurt.",
-      "uebertragen": "Toewijzing wordt naar de bridge overgedragen …"
+      "laeuft": "Apparaat wordt verwijderd … (bij een zender: druk er nu een toets op)"
     },
     "error": {
       "nicht_bestaetigt": "Bevestig eerst."
@@ -536,10 +467,7 @@
       "entfernt": "{name} is verwijderd.",
       "entfernt_offen": "{name} is uit de installatie verwijderd. Open: {offen}",
       "fehlgeschlagen": "Verwijderen mislukt: {fehler}",
-      "nicht_geladen": "De eNet-installatie is niet geladen (bridge aangesloten?).",
-      "belegt": "{name}: toewijzing toegepast (alleen bridge, zender ongewijzigd).",
-      "belegt_programmiert": "{name}: zender geprogrammeerd en toewijzing toegepast.",
-      "keine_sender": "Er is geen zender in de installatie."
+      "nicht_geladen": "De eNet-installatie is niet geladen (bridge aangesloten?)."
     }
   },
   "exceptions": {
@@ -627,14 +555,6 @@
           "nicht_entfernt": "Niet alles verwijderd: {fehler}",
           "erledigt": "Klaar."
         }
-      }
-    }
-  },
-  "selector": {
-    "wippen_art": {
-      "options": {
-        "wippe": "Wip (schakelt/dimt lampen direct)",
-        "tasten": "Twee losse toetsen (servertoetsen, groene LED)"
       }
     }
   }

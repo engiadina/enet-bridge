@@ -160,13 +160,10 @@ TEXTS_NB: dict[str, str] = {
     "folge_esp_szenen": "- Lokale broscener mister kommandoen: {liste}",
     "folge_szenen": "- Fjernes fra eNet-scenene: {liste}",
     # --- Transmitter device page, bridge, scenes ------------------------------------------------------
-    "wippe_komplex": ("{name} vippe {n} har mer enn ti lys – endre den bare under «eNet → Konfigurer → "
-                      "Konfigurer sender», ellers ville koblinger gå tapt."),
     "akt_vorgemerkt": "– endring notert, trykk «Programmer sender» for å ta den i bruk",
     "lampe_keine": "Ingen",
     "lampe_ha": "{name} (HA)",
     "lampe_ha_eid": "{name} (HA, {eid})",
-    "lampe_mehrere": "Flere (under Konfigurer → Konfigurer sender)",
     "taste_fehler": "{name} tast {k}: {err}",
     "bridge_nicht_verbunden": "Broen er ikke tilkoblet",
     "befehl_zu_lang": "Kommandoen er lengre enn 512 byte",

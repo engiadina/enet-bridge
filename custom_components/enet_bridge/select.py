@@ -36,7 +36,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnetConfigEntry,
         try:
             assigned = sender.planned_assignment(g)
         except BridgeError:
-            continue  # assignment unknown (installation without "ziele"): only via the dialog
+            continue  # assignment unknown (old installation without "ziele"): import the installation again
         new += [RockerMode(hub, g, n) for n in range(1, sender.rocker_count(hub, g) + 1)]
         new += [RockerLamp(hub, g, n, i) for n in range(1, sender.rocker_count(hub, g) + 1)
                 for i in range(1, sender.lamp_choices(g, n) + 1)]
@@ -86,12 +86,9 @@ class RockerMode(EnetEntity, SelectEntity):
 
     @property
     def extra_state_attributes(self) -> dict:
-        return {"vorgemerkt": str(self.n) in self.enet_device.get("geplant", {}),
-                "mehrere_lampen": sender.complex_(self.enet_device, self.n)}
+        return {"vorgemerkt": str(self.n) in self.enet_device.get("geplant", {})}
 
     async def async_select_option(self, option: str) -> None:
-        if option != self.current_option and sender.complex_(self.enet_device, self.n):
-            raise HomeAssistantError(tr("wippe_komplex", name=self.enet_device["name"], n=self.n))
         if option == "tasten" and str(self.n) in self.enet_device.get("geplant_lampen", {}):
             sender.queue_lamps(self.enet_device, self.n, sender.rocker_lamps(dict(self.enet_device, geplant_lampen={}), self.n))
         planned = self.enet_device.setdefault("geplant", {})
@@ -142,8 +139,8 @@ def _pending(hub, enet_device) -> None:
 
 
 class RockerLamp(EnetEntity, SelectEntity):
-    """Lamp i of a rocker (up to sender.LAMP_SIDE) – pending until "program transmitter". If the rocker has more lamps (from the dialog), it
-    shows "several" and cannot be changed here."""
+    """Lamp i of a rocker – pending until "program transmitter". One more than the rocker has lamps, so the next one can be
+    chosen."""
 
     _attr_translation_key = "wippe_lampe"
     _attr_entity_category = EntityCategory.CONFIG
@@ -151,10 +148,6 @@ class RockerLamp(EnetEntity, SelectEntity):
     @property
     def NONE_CHOICE(self) -> str:  # noqa: N802 – shown in the configured language
         return tr("lampe_keine")
-
-    @property
-    def SEVERAL(self) -> str:  # noqa: N802
-        return tr("lampe_mehrere")
 
     def __init__(self, hub, enet_device, n: int, i: int) -> None:
         super().__init__(hub)
@@ -185,14 +178,10 @@ class RockerLamp(EnetEntity, SelectEntity):
 
     @property
     def options(self) -> list[str]:
-        if sender.complex_(self.enet_device, self.n):
-            return [self.SEVERAL]
         return [self.NONE_CHOICE, *self._channels()]
 
     @property
     def current_option(self) -> str | None:
-        if sender.complex_(self.enet_device, self.n):
-            return self.SEVERAL
         lamps = sender.rocker_lamps(self.enet_device, self.n)
         if len(lamps) < self.i:
             return self.NONE_CHOICE
@@ -200,12 +189,9 @@ class RockerLamp(EnetEntity, SelectEntity):
 
     @property
     def extra_state_attributes(self) -> dict:
-        return {"vorgemerkt": str(self.n) in self.enet_device.get("geplant_lampen", {}),
-                "mehrere_lampen": sender.complex_(self.enet_device, self.n)}
+        return {"vorgemerkt": str(self.n) in self.enet_device.get("geplant_lampen", {})}
 
     async def async_select_option(self, option: str) -> None:
-        if sender.complex_(self.enet_device, self.n):
-            raise HomeAssistantError(tr("wippe_komplex", name=self.enet_device["name"], n=self.n))
         lamps = sender.rocker_lamps(self.enet_device, self.n)
         new = [*lamps[:self.i - 1], *([self._channels()[option]] if option != self.NONE_CHOICE else []), *lamps[self.i:]]
         sender.queue_lamps(self.enet_device, self.n, new)
