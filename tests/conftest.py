@@ -171,6 +171,7 @@ async def setup_integration(hass: HomeAssistant, port: str, sim: BridgeSim, fake
     """The integration set up with the test installation and synchronised with the simulated bridge."""
     entry = await setup_entry(hass, port, sim)
     yield entry
+    await hass.async_block_till_done()  # a reload scheduled by the test (setting that controls others) ends first
     if entry.state.recoverable:
         await hass.config_entries.async_unload(entry.entry_id)
         await hass.async_block_till_done()
@@ -180,6 +181,7 @@ async def setup_integration(hass: HomeAssistant, port: str, sim: BridgeSim, fake
 async def unload_after(hass: HomeAssistant) -> AsyncGenerator[None]:
     """Unload every entry of the integration after the test (tests that call setup_entry themselves)."""
     yield
+    await hass.async_block_till_done()  # a scheduled reload ends first
     for entry in hass.config_entries.async_entries(DOMAIN):
         if entry.state.recoverable:
             await hass.config_entries.async_unload(entry.entry_id)
