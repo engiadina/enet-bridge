@@ -80,3 +80,19 @@ async def test_sleeping_sensor_notes_settings(hass: HomeAssistant, port: str, si
         await ent.write(7)
     assert ent.extra_state_attributes.get("vorgemerkt")
     assert not [c for c in sim.sent("prop_write") if c["ia"] == "0.0.23"]  # nothing sent: the sensor sleeps
+
+
+async def test_cancel_value_only_without_priority(hass: HomeAssistant, setup_integration) -> None:
+    """Manual: "… cancel" value only with priority 0 – with a priority, "Behaviour after lock" applies instead."""
+    hub = setup_integration.runtime_data
+    sn = "000a00000007"  # blind actuator
+    group = next(g for g in hub.param_groups if g.enet_device["sn"] == sn and g.channel == 1)
+    prio = next(p for p in group.params if p.id == "PSN[42]")
+    cancel = [p for p in group.params if p.id in ("SCV1[43]", "SCV2[43]")]
+    assert len(cancel) == 2  # value and slat position
+    assert hub.controls_others(group, prio)  # changing the priority reloads: the entities appear/disappear
+    for value, shown in ((1, False), (0, True), (3, False)):
+        await hub.params.remember(sn, [(prio, prio.encode(value))])
+        assert hub.params.value(sn, prio) == value
+        assert all(hub.param_active(group, p) is shown for p in cancel)
+    assert hub.param_active(group, next(p for p in group.params if p.id == "SCV1[42]"))  # "call": always
