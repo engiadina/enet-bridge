@@ -102,15 +102,15 @@ am Rechner flashen, an dem sie angeschlossen ist.
 
 Den Port kann man später ändern, ohne etwas zu verlieren: *⋮ → Neu konfigurieren*.
 
-**Konfigurieren** (Knopf *Konfigurieren* der Integration) bietet zwei Dialoge:
+**Konfigurieren** (Knopf *Konfigurieren* der Integration) öffnet **Gerät entfernen**: ein Gerät wählen; der Dialog
+zeigt, was sonst betroffen ist (Verknüpfungen in Aktoren und Sendern, Szenen), nach dem Bestätigen wird das Gerät auf
+Werkszustand zurückgesetzt und entfernt.
 
-- **Sender konfigurieren** – einen Hand- oder Wandsender wählen, dann je Wippe die **Betriebsart** (*Wippe*: schaltet
-  und dimmt die gewählten Lampen direkt; *Einzeltasten*: jede Taste meldet sich bei der Bridge) und danach die
-  **Belegung**: eNet-Aktoren und Home-Assistant-Lampen je Wippe bzw. die Aktion jeder Einzeltaste (eNet-Szene,
-  Bridge-Szene oder nur ein Ereignis für Automationen). Ändern sich Betriebsart oder Lampen, wird der Sender danach
-  programmiert – auf Aufforderung eine Taste am Sender drücken.
-- **Gerät entfernen** – ein Gerät wählen; der Dialog zeigt, was sonst betroffen ist (Verknüpfungen in Aktoren und
-  Sendern, Szenen), nach dem Bestätigen wird das Gerät auf Werkszustand zurückgesetzt und entfernt.
+**Sender** belegt man auf ihrer Geräteseite: je Wippe die **Betriebsart** (*Wippe*: schaltet und dimmt die gewählten
+Lampen direkt; *Einzeltasten*: jede Taste meldet sich bei der Bridge), die Lampen jeder Wippe („Aktor 1“, „Aktor 2“ …,
+eNet-Aktoren und Home-Assistant-Lampen) bzw. die Aktion jeder Einzeltaste (eNet-Szene, Bridge-Szene oder nur ein
+Ereignis für Automationen). Ändern sich Betriebsart oder Lampen, **„Sender programmieren“** drücken und danach eine
+Taste am Sender; eine geänderte Aktion gilt sofort.
 
 **Gerät hinzufügen** („+“ an der Integration) fragt optional nach **Name** und **Bereich** und sucht dann 2 Minuten
 nach einem Gerät im Lernmodus.
@@ -160,7 +160,7 @@ dafür den Blueprint **„eNet Bridge – transmitter single keys“** (kurz/lan
 `blueprints/automation/enet_bridge/` an.
 
 **Wippe mit Home-Assistant-Lampen.** Eine Wippe kann auch Lampen anderer Integrationen schalten und dimmen: auf der
-Geräteseite des Senders als „Aktor 1“, „Aktor 2“ … (bis zu 10) wählen (oder unter *Konfigurieren → Sender belegen*). Linke Taste = ein /
+Geräteseite des Senders als „Aktor 1“, „Aktor 2“ … wählen (das nächste Feld erscheint, sobald das vorige belegt ist). Linke Taste = ein /
 heller, rechte = aus / dunkler; halten dimmt. Kommt die erste HA-Lampe dazu oder fällt die letzte weg, wird der
 Sender programmiert; welche HA-Lampen es sind, gilt sofort. Die Bridge quittiert die Wippe (grüne LED) nur, solange
 kein eNet Server läuft; Home Assistant schaltet die Lampen in jedem Fall.

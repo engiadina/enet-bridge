@@ -67,20 +67,20 @@ async def test_read_parameters_and_store_scene_fail(hass: HomeAssistant, setup_i
         await b.async_press()
 
 
-async def test_rocker_with_many_lamps_only_in_the_dialog(hass: HomeAssistant, setup_integration) -> None:
+async def test_rocker_with_many_lamps(hass: HomeAssistant, setup_integration) -> None:
+    """More than ten lamps: every one is shown and can be changed on the device page."""
     hub = setup_integration.runtime_data
     g = _device(hub, SENDER_SN)
     rocker = next(t for t in g["tasten"] if t["art"] == "wippe" and (t["nr"] + 1) // 2 == 1)
-    rocker["ziele"] = [{"ia": "0.0.4", "ch": c} for c in range(1, sender.LAMP_SIDE + 2)]
-    assert sender.complex_(g, 1)
-    lamp = _attach(hass, select.RockerLamp(hub, g, 1, 1))
-    assert lamp.options == [lamp.SEVERAL] and lamp.current_option == lamp.SEVERAL
-    with pytest.raises(HomeAssistantError):
-        await lamp.async_select_option(lamp.SEVERAL)
-    mode = _attach(hass, select.RockerMode(hub, g, 1))
-    other = next(o for o in mode.options if o != mode.current_option)
-    with pytest.raises(HomeAssistantError):
-        await mode.async_select_option(other)
+    rocker["ziele"] = [{"ia": "0.0.4", "ch": 1}, {"ia": "0.0.5", "ch": 1}, {"ia": "0.0.5", "ch": 2}]
+    rocker["ha_ziele"] = [f"light.l{i}" for i in range(1, 9)]
+    for i in range(1, 9):
+        hass.states.async_set(f"light.l{i}", "off", {"friendly_name": f"L{i}"})
+    assert sender.lamp_choices(g, 1) == 12
+    lamp = _attach(hass, select.RockerLamp(hub, g, 1, 11))
+    assert lamp.current_option.startswith("L8")
+    await lamp.async_select_option(lamp.NONE_CHOICE)
+    assert sender.rocker_lamps(g, 1)[-1] == "light.l7" and len(sender.rocker_lamps(g, 1)) == 10
 
 
 async def test_rocker_lamp_of_another_integration(hass: HomeAssistant, setup_integration) -> None:

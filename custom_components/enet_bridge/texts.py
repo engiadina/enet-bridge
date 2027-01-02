@@ -271,16 +271,11 @@ TEXTS: dict[str, tuple[str, str]] = {
                          "- Local scenes of the bridge lose the command: {liste}"),
     "folge_szenen": ("- Fällt aus den eNet-Szenen: {liste}", "- Removed from the eNet scenes: {liste}"),
     # --- Transmitter device page, bridge, scenes ------------------------------------------------------
-    "wippe_komplex": ("{name} Wippe {n} hat mehr als zehn Lampen – nur unter „eNet → Konfigurieren → Sender belegen“ "
-                      "ändern, sonst gingen Verknüpfungen verloren.",
-                      "{name} rocker {n} has more than ten lights – change it only under “eNet → Configure → "
-                      "Assign transmitter”, otherwise links would be lost."),
     "akt_vorgemerkt": ("– Änderung vorgemerkt, zum Übernehmen „Sender programmieren“ drücken",
                        "– change noted, press “Program transmitter” to apply it"),
     "lampe_keine": ("Keine", "None"),
     "lampe_ha": ("{name} (HA)", "{name} (HA)"),
     "lampe_ha_eid": ("{name} (HA, {eid})", "{name} (HA, {eid})"),
-    "lampe_mehrere": ("Mehrere (unter Konfigurieren → Sender belegen)", "Several (under Configure → Assign transmitter)"),
     "taste_fehler": ("{name} Taste {k}: {err}", "{name} button {k}: {err}"),
     "bridge_nicht_verbunden": ("Bridge nicht verbunden", "Bridge not connected"),
     "befehl_zu_lang": ("Befehl länger als 512 Byte", "Command longer than 512 bytes"),

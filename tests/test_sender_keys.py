@@ -1,5 +1,5 @@
 """Server keys of a transmitter (sender.py): the action of a single key (report, HA scene, eNet scene, bridge
-scene), how it is stored in the bridge configuration, and when a change needs the transmitter programmed."""
+scene), how it is stored in the bridge configuration, and the answer GAs of new keys."""
 from __future__ import annotations
 
 from homeassistant.core import HomeAssistant
@@ -46,28 +46,15 @@ async def test_ha_scene_with_enet_part_is_recalled_by_the_bridge(hass: HomeAssis
     assert hub.installation["esp"]["szenen"]["Night"] == [{"ia": "0.0.0", "handle": s.ga, "wert": f"{s.nr:02x}"}]
 
 
-async def test_needs_programming(hass: HomeAssistant, setup_integration) -> None:
+async def test_prepare_new_keys(hass: HomeAssistant, setup_integration) -> None:
     hub = setup_integration.runtime_data
     g = _sender(hub)
     old = sender.assignment(g)
-    assert not sender.needs_programming(g, old)
     n = next(n for n, b in old.items() if b["art"] == "wippe")
-    changed = {**old, n: {**old[n], "ziele": [{"ia": "0.0.6", "ch": 1}]}}
-    assert sender.needs_programming(g, changed)
     with_ha = {**old, n: {**old[n], "ha_ziele": ["light.garden"]}}
-    assert sender.needs_programming(g, with_ha) != bool(old[n].get("ha_ziele"))
     keys = {**old, n: {"art": "tasten", "tasten": {2 * n - 1: {}, 2 * n: {}}}}
-    assert sender.needs_programming(g, keys)
-    assert sender.needs_programming(g, {**old, 99: {"art": "wippe", "ziele": []}})
     sender.prepare_new_keys(hub, keys)
     assert all(t["antwort_ga"] >= sender.REPLY_GA_FROM for t in keys[n]["tasten"].values())
     with_ha[n].pop("antwort_ga", None)
     sender.prepare_new_keys(hub, with_ha)
     assert with_ha[n]["antwort_ga"] >= sender.REPLY_GA_FROM
-
-
-async def test_change_assignment_without_programming(hass: HomeAssistant, setup_integration, sim) -> None:
-    hub = setup_integration.runtime_data
-    g = _sender(hub)
-    assert await sender.change_assignment(hub, g, sender.assignment(g), {2: sender.REPORT}) is False
-    assert not sim.sent("wake")  # nothing on the transmitter

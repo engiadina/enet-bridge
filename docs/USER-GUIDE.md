@@ -102,15 +102,15 @@ computer it is attached to.
 
 The port can be changed later without losing anything: *⋮ → Reconfigure*.
 
-**Configure** (the integration's *Configure* button) offers two dialogs:
+**Configure** (the integration's *Configure* button) opens **Remove device**: choose a device; the dialog lists what
+else is affected (links in actuators and transmitters, scenes), and after confirming the device is reset to factory
+state and removed.
 
-- **Configure sender** – choose a hand-held or wall transmitter, then per rocker the **mode** (*rocker*: switches and
-  dims the selected lamps directly; *single keys*: each key reports to the bridge) and then the **assignment**:
-  eNet actuators and Home Assistant lamps of each rocker, or the action of each single key (an eNet scene, a bridge
-  scene, or only an event for automations). If mode or lamps change, the transmitter is programmed afterwards –
-  press a key on it when asked.
-- **Remove device** – choose a device; the dialog lists what else is affected (links in actuators and
-  transmitters, scenes), and after confirming the device is reset to factory state and removed.
+**Transmitters** are assigned on their device page: per rocker the **mode** (*rocker*: switches and dims the
+selected lamps directly; *single keys*: each key reports to the bridge), the lamps of each rocker (“Actuator 1”,
+“Actuator 2” …, eNet actuators and Home Assistant lamps) or the action of each single key (an eNet scene, a bridge
+scene, or only an event for automations). If mode or lamps change, press **“Program transmitter”** and then a key
+on the transmitter; a changed action takes effect at once.
 
 **Add device** (“+” on the integration) asks for an optional **name** and **area**, then searches for 2 minutes for a
 device in learning mode.
@@ -160,7 +160,7 @@ blueprint **“eNet Bridge – transmitter single keys”** (short/long press pe
 `blueprints/automation/enet_bridge/`.
 
 **Rocker with Home Assistant lights.** A rocker can also switch and dim lights of other integrations: choose them
-as “Actuator 1”, “Actuator 2” … (up to 10) on the transmitter's device page (or under *Configure → Configure sender*). Left button = on /
+as “Actuator 1”, “Actuator 2” … on the transmitter's device page (the next field appears once the previous one is set). Left button = on /
 brighter, right button = off / darker; hold to dim. Adding the first or removing the last HA light reprograms the
 transmitter; changing which HA lights are used takes effect immediately. The bridge acknowledges the rocker (green
 LED) only while no eNet Server is running; Home Assistant switches the lights either way.

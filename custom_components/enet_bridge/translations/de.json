@@ -430,13 +430,6 @@
   },
   "options": {
     "step": {
-      "init": {
-        "title": "eNet-Anlage",
-        "menu_options": {
-          "sender": "Sender belegen",
-          "entfernen": "Gerät entfernen"
-        }
-      },
       "entfernen": {
         "title": "Gerät entfernen",
         "description": "Welches Gerät soll aus der Anlage entfernt werden? Es wird dabei auf Werkszustand zurückgesetzt.",
@@ -456,78 +449,10 @@
         "data_description": {
           "verstanden": "Erforderlich, um das Gerät zu entfernen."
         }
-      },
-      "sender": {
-        "title": "Sender belegen",
-        "description": "Welcher Hand- oder Wandsender soll neu belegt werden?",
-        "data": {
-          "geraet": "Sender"
-        },
-        "data_description": {
-          "geraet": "Es werden nur Sender dieser Anlage angeboten."
-        }
-      },
-      "betriebsart": {
-        "title": "{name}: Wippen",
-        "description": "Betriebsart je Wippe (Wippe 1 = Tasten 1/2, Wippe 2 = Tasten 3/4 …).\n\n- **Wippe**: schaltet/dimmt die gewählten Lampen direkt, Rückmeldung von den Lampen.\n- **Einzeltasten**: jede Taste meldet sich bei der Bridge (grüne LED) und löst eine eNet-Szene, eine Bridge-Szene oder nur ein Ereignis für Automationen in Home Assistant aus.",
-        "data": {
-          "wippe_1": "Wippe 1 (Tasten 1/2)",
-          "wippe_2": "Wippe 2 (Tasten 3/4)",
-          "wippe_3": "Wippe 3 (Tasten 5/6)",
-          "wippe_4": "Wippe 4 (Tasten 7/8)"
-        },
-        "data_description": {
-          "wippe_1": "Wippe: Lampen direkt; Einzeltasten: Szene oder Ereignis je Taste.",
-          "wippe_2": "Wippe: Lampen direkt; Einzeltasten: Szene oder Ereignis je Taste.",
-          "wippe_3": "Wippe: Lampen direkt; Einzeltasten: Szene oder Ereignis je Taste.",
-          "wippe_4": "Wippe: Lampen direkt; Einzeltasten: Szene oder Ereignis je Taste."
-        }
-      },
-      "details": {
-        "title": "{name}: Belegung",
-        "description": "Lampen der Wippen bzw. Aktion jeder Einzeltaste. Ändern sich Betriebsart oder Lampen, wird der Sender danach programmiert (eine Taste daran drücken); eine geänderte Aktion braucht nur die Bridge. Home-Assistant-Lampen (andere Integrationen) schaltet und dimmt Home Assistant; die Bridge quittiert die Wippe (grüne LED, nur solange kein eNet Server läuft).",
-        "data": {
-          "lampen_1": "Wippe 1: eNet-Aktoren",
-          "ha_lampen_1": "Wippe 1: Home-Assistant-Lampen",
-          "lampen_2": "Wippe 2: eNet-Aktoren",
-          "ha_lampen_2": "Wippe 2: Home-Assistant-Lampen",
-          "lampen_3": "Wippe 3: eNet-Aktoren",
-          "ha_lampen_3": "Wippe 3: Home-Assistant-Lampen",
-          "lampen_4": "Wippe 4: eNet-Aktoren",
-          "ha_lampen_4": "Wippe 4: Home-Assistant-Lampen",
-          "taste_1": "Taste 1",
-          "taste_2": "Taste 2",
-          "taste_3": "Taste 3",
-          "taste_4": "Taste 4",
-          "taste_5": "Taste 5",
-          "taste_6": "Taste 6",
-          "taste_7": "Taste 7",
-          "taste_8": "Taste 8"
-        },
-        "data_description": {
-          "lampen_1": "eNet-Aktoren, die diese Wippe direkt schaltet und dimmt.",
-          "ha_lampen_1": "Lampen anderer Integrationen; Home Assistant schaltet sie beim Druck auf die Wippe.",
-          "lampen_2": "eNet-Aktoren, die diese Wippe direkt schaltet und dimmt.",
-          "ha_lampen_2": "Lampen anderer Integrationen; Home Assistant schaltet sie beim Druck auf die Wippe.",
-          "lampen_3": "eNet-Aktoren, die diese Wippe direkt schaltet und dimmt.",
-          "ha_lampen_3": "Lampen anderer Integrationen; Home Assistant schaltet sie beim Druck auf die Wippe.",
-          "lampen_4": "eNet-Aktoren, die diese Wippe direkt schaltet und dimmt.",
-          "ha_lampen_4": "Lampen anderer Integrationen; Home Assistant schaltet sie beim Druck auf die Wippe.",
-          "taste_1": "Was diese Taste auslöst: eine eNet-Szene, eine Bridge-Szene oder nur ein Ereignis für Automationen.",
-          "taste_2": "Was diese Taste auslöst: eine eNet-Szene, eine Bridge-Szene oder nur ein Ereignis für Automationen.",
-          "taste_3": "Was diese Taste auslöst: eine eNet-Szene, eine Bridge-Szene oder nur ein Ereignis für Automationen.",
-          "taste_4": "Was diese Taste auslöst: eine eNet-Szene, eine Bridge-Szene oder nur ein Ereignis für Automationen.",
-          "taste_5": "Was diese Taste auslöst: eine eNet-Szene, eine Bridge-Szene oder nur ein Ereignis für Automationen.",
-          "taste_6": "Was diese Taste auslöst: eine eNet-Szene, eine Bridge-Szene oder nur ein Ereignis für Automationen.",
-          "taste_7": "Was diese Taste auslöst: eine eNet-Szene, eine Bridge-Szene oder nur ein Ereignis für Automationen.",
-          "taste_8": "Was diese Taste auslöst: eine eNet-Szene, eine Bridge-Szene oder nur ein Ereignis für Automationen."
-        }
       }
     },
     "progress": {
-      "laeuft": "Gerät wird entfernt … (bei einem Sender jetzt eine Taste daran drücken)",
-      "programmieren": "Sender wird programmiert … jetzt eine Taste daran drücken (aufwecken) und den Sender etwa eine Minute in der Nähe lassen.",
-      "uebertragen": "Belegung wird an die Bridge übertragen …"
+      "laeuft": "Gerät wird entfernt … (bei einem Sender jetzt eine Taste daran drücken)"
     },
     "error": {
       "nicht_bestaetigt": "Bitte zuerst bestätigen."
@@ -536,10 +461,7 @@
       "entfernt": "{name} wurde entfernt.",
       "entfernt_offen": "{name} wurde aus der Anlage genommen. Offen: {offen}",
       "fehlgeschlagen": "Entfernen fehlgeschlagen: {fehler}",
-      "nicht_geladen": "Die eNet-Anlage ist nicht geladen (Bridge angeschlossen?).",
-      "belegt": "{name}: Belegung übernommen (nur Bridge, Sender unverändert).",
-      "belegt_programmiert": "{name}: Sender programmiert und Belegung übernommen.",
-      "keine_sender": "In der Anlage gibt es keinen Sender."
+      "nicht_geladen": "Die eNet-Anlage ist nicht geladen (Bridge angeschlossen?)."
     }
   },
   "exceptions": {
@@ -627,14 +549,6 @@
           "nicht_entfernt": "Nicht alles entfernt: {fehler}",
           "erledigt": "Erledigt."
         }
-      }
-    }
-  },
-  "selector": {
-    "wippen_art": {
-      "options": {
-        "wippe": "Wippe (schaltet/dimmt Lampen direkt)",
-        "tasten": "Zwei Einzeltasten (Server-Tasten, grüne LED)"
       }
     }
   }

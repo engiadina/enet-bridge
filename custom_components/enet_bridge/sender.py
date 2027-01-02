@@ -497,7 +497,7 @@ async def _program(hub: Hub, enet_device: dict[str, Any], assigned: dict[int, di
     activity(hub, enet_device, tr("akt_programmierung_beendet"))
 
 
-# --- Change assignment (dialog "Assign transmitter") ------------------------------
+# --- Assignment helpers: single keys, server keys ------------------------------
 REPLY_GA_FROM = 1000  # answer GAs of new single keys (under server SN), above those assigned by the server/HA
 REPORT = "melden"
 
@@ -553,24 +553,6 @@ def key_action(hub: Hub, enet_device: dict[str, Any], k: int) -> str:
     if s and s.ha_id:  # eNet scene that is now the eNet part of an HA scene (converted import)
         return f"ha:{s.ha_id}"
     return f"enet:{s.id}" if s else f"esp:{t['szene']}"
-
-
-def needs_programming(enet_device: dict[str, Any], assigned: dict[int, dict[str, Any]]) -> bool:
-    """Only the operating mode, the rockers' lamps and new single keys change the transmitter; a single key's
-    action is stored in the bridge."""
-    old = assignment(enet_device)
-    for n, b in assigned.items():
-        a = old.get(n)
-        if a is None or a["art"] != b["art"]:
-            return True
-        if b["art"] == "wippe" and sorted((z["ia"], z["ch"]) for z in a["ziele"]) != \
-                sorted((z["ia"], z["ch"]) for z in b["ziele"]):
-            return True
-        if b["art"] == "wippe" and bool(a.get("ha_ziele")) != bool(b.get("ha_ziele")):
-            return True  # the bridge's answer (server SN → GO 1) is added or removed
-        if b["art"] == "tasten" and any(t.get("antwort_ga") is None for t in a["tasten"].values()):
-            return True
-    return False
 
 
 def prepare_new_keys(hub: Hub, assigned: dict[int, dict[str, Any]]) -> None:
@@ -636,36 +618,8 @@ def set_server_keys(hub: Hub, enet_device: dict[str, Any], actions: dict[int, st
         del scenes[n]
 
 
-def apply_ha_targets(enet_device: dict[str, Any], assigned: dict[int, dict[str, Any]]) -> None:
-    """Take the rockers' HA lamps into the installation without programming the transmitter (needs_programming:
-    no – the rocker already had HA lamps, i.e. the bridge's answer)."""
-    for t in enet_device.get("tasten", []):
-        b = assigned.get((t["nr"] + 1) // 2)
-        if t["art"] == "wippe" and b and b["art"] == "wippe" and b.get("ha_ziele") and t.get("ha_ziele"):
-            t["ha_ziele"] = list(b["ha_ziele"])
-
-
-async def change_assignment(hub: Hub, enet_device: dict[str, Any], assigned: dict[int, dict[str, Any]],
-                           actions: dict[int, str]) -> bool:
-    """Apply a new assignment: program the transmitter (if needed, the user has to press a key), then the server
-    keys in the bridge. Returns whether programming took place."""
-    programmed = needs_programming(enet_device, assigned)
-    if programmed:
-        prepare_new_keys(hub, assigned)
-        await program(hub, enet_device, assigned, all_actuators=False)
-        clear_pending(enet_device)
-    else:
-        apply_ha_targets(enet_device, assigned)
-    set_server_keys(hub, enet_device, actions)
-    await hub.save_installation()
-    await hub._sync_config(hub.bridge.info)
-    return programmed
-
-
 # --- Device page: queue operating mode and lamps, action immediately, button "Program transmitter" ---
 OPERATING_MODES = ("wippe", "tasten")  # rocker without lamps = unused (the same in the transmitter)
-LAMP_SIDE = 10  # lamps per rocker on the device page (manuals: up to 10 actuators per transmitter in one step);
-# more only in the "Assign transmitter" dialog, then locked on the device page
 PENDING = ("geplant", "geplant_lampen")
 
 
@@ -732,15 +686,11 @@ def rocker_lamps(enet_device: dict[str, Any], n: int) -> list[str]:
 
 
 def lamp_choices(enet_device: dict[str, Any], n: int) -> int:
-    """Number of "Lamp i" selects of rocker n: the next one appears once the previous one is assigned."""
+    """Number of "Lamp i" selects of rocker n: the next one appears once the previous one is assigned (no limit –
+    the transmitter sends one telegram per rocker, the actuators are linked to it)."""
     if mode(enet_device, n) != "wippe":
         return 0
-    return min(len(rocker_lamps(enet_device, n)) + 1, LAMP_SIDE)
-
-
-def complex_(enet_device: dict[str, Any], n: int) -> bool:
-    """Rocker with more lamps than the device page shows: change only in the "Assign transmitter" dialog."""
-    return len(rocker_lamps(enet_device, n)) > LAMP_SIDE
+    return len(rocker_lamps(enet_device, n)) + 1
 
 
 def queue_lamps(enet_device: dict[str, Any], n: int, keys: list[str]) -> None:

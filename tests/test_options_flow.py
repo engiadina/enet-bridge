@@ -1,4 +1,4 @@
-"""Options flow (assign sender, remove device) and the "+ Add device" subentry flow, against a stand-in hub."""
+"""Options flow (remove device) and the "+ Add device" subentry flow, against a stand-in hub."""
 from __future__ import annotations
 
 import asyncio
@@ -122,7 +122,7 @@ async def test_add_device_not_loaded(hass: HomeAssistant) -> None:
     assert result["reason"] == "nicht_geladen"
 
 
-# --- Options: menu -------------------------------------------------------------------------------------------------
+# --- Options: start ------------------------------------------------------------------------------------------------
 
 async def test_options_not_loaded(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(domain=DOMAIN, unique_id="000a12345678", data={CONF_PORT: "/dev/bridge"})
@@ -133,10 +133,10 @@ async def test_options_not_loaded(hass: HomeAssistant) -> None:
 
 
 async def _options(hass: HomeAssistant, entry: MockConfigEntry, choice: str) -> dict:
+    """"Configure" opens "remove device" directly (transmitters are assigned on their device page)."""
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["type"] is FlowResultType.MENU
-    assert result["menu_options"] == ["sender", "entfernen"]
-    return await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": choice})
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == choice == "entfernen"
+    return result
 
 
 # --- Options: remove a device --------------------------------------------------------------------------------------
@@ -208,101 +208,6 @@ async def test_remove_device_gone_meanwhile(hass: HomeAssistant, entry: MockConf
     entry.runtime_data.installation["geraete"].clear()  # e.g. removed by an action at the same time
     result = await flows.async_configure(result["flow_id"], {"geraet": ACTUATOR["sn"]})
     assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "nicht_geladen"
-
-
-# --- Options: assign a sender --------------------------------------------------------------------------------------
-
-@pytest.fixture
-def sender_mocks() -> Generator[dict]:
-    """sender.py with one rocker set to "rocker" (lamp) and one to "single keys"."""
-    old = {1: {"art": "wippe", "ziele": [{"ia": "0.0.4", "ch": 1}], "ha_ziele": [], "antwort_ga": 5},
-           2: {"art": "tasten", "tasten": {3: {"aktion": "melden"}, 4: {}}}}
-    base = "custom_components.enet_bridge.config_flow.sender"
-    with patch(f"{base}.assignment", return_value=old) as assignment, \
-            patch(f"{base}.rocker_count", return_value=2), \
-            patch(f"{base}.modes", return_value=["wippe", "tasten"]), \
-            patch(f"{base}.action_options", return_value=[("melden", "Report"), ("szene:1", "Scene 1")]), \
-            patch(f"{base}.key_action", return_value="melden"), \
-            patch(f"{base}.needs_programming", return_value=True), \
-            patch(f"{base}.change_assignment", AsyncMock(return_value=True)) as change:
-        yield {"assignment": assignment, "change": change}
-
-
-async def _assign(hass: HomeAssistant, entry: MockConfigEntry, kinds: dict, details: dict) -> dict:
-    flows = hass.config_entries.options
-    result = await _options(hass, entry, "sender")
-    assert result["step_id"] == "sender"
-    result = await flows.async_configure(result["flow_id"], {"geraet": SENDER["sn"]})
-    assert result["step_id"] == "betriebsart"
-    result = await flows.async_configure(result["flow_id"], kinds)
-    assert result["step_id"] == "details"
-    result = await flows.async_configure(result["flow_id"], details)
-    return await _finish_progress(hass, flows, result)
-
-
-async def test_assign_sender(hass: HomeAssistant, entry: MockConfigEntry, sender_mocks: dict) -> None:
-    result = await _assign(hass, entry, {"wippe_1": "wippe", "wippe_2": "tasten"},
-                           {"lampen_1": ["0.0.4/1"], "ha_lampen_1": ["light.garden"], "taste_3": "szene:1",
-                            "taste_4": "melden"})
-    assert result["reason"] == "belegt_programmiert"
-    assert result["description_placeholders"] == {"name": "Hall switch"}
-    _, _, assignment, actions = sender_mocks["change"].await_args.args
-    assert assignment[1] == {"art": "wippe", "ziele": [{"ia": "0.0.4", "ch": 1}], "ha_ziele": ["light.garden"],
-                             "antwort_ga": 5}
-    assert assignment[2]["art"] == "tasten" and actions == {3: "szene:1", 4: "melden"}
-
-
-async def test_assign_sender_bridge_only(hass: HomeAssistant, entry: MockConfigEntry, sender_mocks: dict) -> None:
-    sender_mocks["change"].return_value = False  # only the bridge changed, no programming of the sender
-    result = await _assign(hass, entry, {"wippe_1": "tasten", "wippe_2": "wippe"},
-                           {"taste_1": "melden", "taste_2": "melden"})
-    assert result["reason"] == "belegt"
-    _, _, assignment, _ = sender_mocks["change"].await_args.args
-    assert assignment[1]["art"] == "tasten"
-    # rocker 2 was in use (single keys) and becomes a rocker without lamps: written empty, the old keys go
-    assert assignment[2] == {"art": "wippe", "ziele": [], "ha_ziele": [], "antwort_ga": None}
-
-
-async def test_assign_sender_fails(hass: HomeAssistant, entry: MockConfigEntry, sender_mocks: dict) -> None:
-    sender_mocks["change"].side_effect = BridgeError("timeout", "sender did not wake up")
-    result = await _assign(hass, entry, {"wippe_1": "wippe", "wippe_2": "wippe"}, {"lampen_1": []})
-    assert result["reason"] == "fehlgeschlagen"
-    assert "sender did not wake up" in result["description_placeholders"]["fehler"]
-
-
-async def test_assign_sender_unreadable(hass: HomeAssistant, entry: MockConfigEntry, sender_mocks: dict) -> None:
-    sender_mocks["assignment"].side_effect = BridgeError("format", "unknown assignment")
-    flows = hass.config_entries.options
-    result = await _options(hass, entry, "sender")
-    result = await flows.async_configure(result["flow_id"], {"geraet": SENDER["sn"]})
-    assert result["reason"] == "fehlgeschlagen"
-
-
-async def test_assign_sender_none(hass: HomeAssistant, entry: MockConfigEntry) -> None:
-    entry.runtime_data.installation["geraete"] = [dict(ACTUATOR)]
-    result = await _options(hass, entry, "sender")
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "keine_sender"
-
-
-async def test_assign_sender_gone_meanwhile(hass: HomeAssistant, entry: MockConfigEntry, sender_mocks: dict) -> None:
-    flows = hass.config_entries.options
-    result = await _options(hass, entry, "sender")
-    result = await flows.async_configure(result["flow_id"], {"geraet": SENDER["sn"]})
-    result = await flows.async_configure(result["flow_id"], {"wippe_1": "wippe", "wippe_2": "wippe"})
-    assert result["step_id"] == "details"
-    entry.runtime_data.installation["geraete"].remove(
-        next(g for g in entry.runtime_data.installation["geraete"] if g["sn"] == SENDER["sn"]))
-    result = await flows.async_configure(result["flow_id"], {"lampen_1": []})
-    assert result["reason"] == "nicht_geladen"
-
-
-async def test_assign_sender_gone_before_modes(hass: HomeAssistant, entry: MockConfigEntry) -> None:
-    flows = hass.config_entries.options
-    result = await _options(hass, entry, "sender")
-    entry.runtime_data.installation["geraete"] = [dict(ACTUATOR)]
-    result = await flows.async_configure(result["flow_id"], {"geraet": SENDER["sn"]})
     assert result["reason"] == "nicht_geladen"
 
 
@@ -395,15 +300,3 @@ async def test_progress_remove(hass: HomeAssistant, entry: MockConfigEntry) -> N
         result = await flows.async_configure(result["flow_id"], {"verstanden": True})
         result = await _progress_then_done(hass, flows, result, gate, "laeuft")
     assert result["reason"] == "entfernt"
-
-
-async def test_progress_assign_sender(hass: HomeAssistant, entry: MockConfigEntry, sender_mocks: dict) -> None:
-    gate, change = _waiting(True)
-    flows = hass.config_entries.options
-    with patch("custom_components.enet_bridge.config_flow.sender.change_assignment", change):
-        result = await _options(hass, entry, "sender")
-        result = await flows.async_configure(result["flow_id"], {"geraet": SENDER["sn"]})
-        result = await flows.async_configure(result["flow_id"], {"wippe_1": "wippe", "wippe_2": "wippe"})
-        result = await flows.async_configure(result["flow_id"], {"lampen_1": ["0.0.4/1"]})
-        result = await _progress_then_done(hass, flows, result, gate, "programmieren")
-    assert result["reason"] == "belegt_programmiert"

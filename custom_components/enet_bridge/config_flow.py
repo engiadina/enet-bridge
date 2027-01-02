@@ -31,13 +31,10 @@ from homeassistant.config_entries import (
 from homeassistant.core import callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.service_info.usb import UsbServiceInfo
 from homeassistant.helpers.selector import (
     AreaSelector,
     BooleanSelector,
-    EntitySelector,
-    EntitySelectorConfig,
     FileSelector,
     FileSelectorConfig,
     SelectOptionDict,
@@ -46,7 +43,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 
-from . import firmware, pair, iex, sender, zwa2
+from . import firmware, pair, iex, zwa2
 from .installation import load_file, new_installation
 from .bridge import BridgeError, foreign_radio, list_ports, network_port, port_opens
 from .const import CONF_BRIDGE_ID, CONF_INSTALLATION, CONF_INSTALLATION_DATA, CONF_PORT, DEFAULT_INSTALLATION, DOMAIN
@@ -341,14 +338,11 @@ class AddDevice(ConfigSubentryFlow):
 
 
 class EnetOptionsFlow(OptionsFlow):
-    """"Configure" on the eNet installation: menu – assign transmitter, remove device (with overview and confirm)."""
+    """"Configure" on the eNet installation: remove device (with overview and confirm). Transmitters are assigned on
+    their device page (select.py)."""
 
     def __init__(self) -> None:
         self._sn: str | None = None
-        self._kinds: dict[int, str] = {}
-        self._assignment: dict[int, dict[str, Any]] = {}
-        self._actions: dict[int, str] = {}
-        self._programmed = False
         self._name = ""
         self._job: asyncio.Task | None = None
         self._report: dict[str, Any] | None = None
@@ -364,107 +358,7 @@ class EnetOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if self._hub() is None:
             return self.async_abort(reason="nicht_geladen")
-        return self.async_show_menu(step_id="init", menu_options=["sender", "entfernen"])
-
-    # --- Assign transmitter -------------------------------------------------
-    async def async_step_sender(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        hub = self._hub()
-        if user_input is not None:
-            self._sn = user_input["geraet"]
-            return await self.async_step_betriebsart()
-        options_ = [SelectOptionDict(value=g["sn"], label=f"{g['name']} ({g['ia']}, {hub.model(g)})")
-                    for g in sorted(hub.installation["geraete"], key=lambda g: pair.ia_int(g["ia"]))
-                    if g.get("rolle") == "sender"]
-        if not options_:
-            return self.async_abort(reason="keine_sender")
-        schema = vol.Schema({vol.Required("geraet"): SelectSelector(SelectSelectorConfig(options=options_))})
-        return self.async_show_form(step_id="sender", data_schema=schema)
-
-    async def async_step_betriebsart(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        hub, g = self._hub(), self._device()
-        if g is None:
-            return self.async_abort(reason="nicht_geladen")
-        try:
-            old = sender.assignment(g)
-        except BridgeError as err:
-            return self.async_abort(reason="fehlgeschlagen", description_placeholders={"fehler": str(err)})
-        n_rockers = sender.rocker_count(hub, g)
-        if user_input is not None:
-            self._kinds = {n: user_input[f"wippe_{n}"] for n in range(1, n_rockers + 1)}
-            return await self.async_step_details()
-        options_ = sender.modes(hub, g)  # labels: strings.json `selector.wippen_art`
-        fields_ = {}
-        for n in range(1, n_rockers + 1):
-            a = old.get(n)
-            now_ = "tasten" if a is not None and a["art"] == "tasten" else "wippe"  # without lamps = not used
-            fields_[vol.Required(f"wippe_{n}", default=now_)] = SelectSelector(SelectSelectorConfig(
-                options=options_, translation_key="wippen_art"))
-        return self.async_show_form(step_id="betriebsart", data_schema=vol.Schema(fields_),
-                                    description_placeholders={"name": g["name"]})
-
-    async def async_step_details(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        hub, g = self._hub(), self._device()
-        if g is None:
-            return self.async_abort(reason="nicht_geladen")
-        old = sender.assignment(g)
-        if user_input is not None:
-            self._assignment, self._actions = {}, {}
-            for n, art in self._kinds.items():
-                if art == "wippe":
-                    targets = [{"ia": k.split("/")[0], "ch": int(k.split("/")[1])} for k in user_input.get(f"lampen_{n}", [])]
-                    ha = list(user_input.get(f"ha_lampen_{n}", []))
-                    if targets or ha or n in old:  # unassigned rocker without lamps: nothing to write
-                        before = old.get(n, {}) if old.get(n, {}).get("art") == "wippe" else {}
-                        self._assignment[n] = {"art": "wippe", "ziele": targets, "ha_ziele": ha,
-                                        "antwort_ga": before.get("antwort_ga")}
-                elif art == "tasten":
-                    before = old.get(n, {}).get("tasten", {}) if old.get(n, {}).get("art") == "tasten" else {}
-                    self._assignment[n] = {"art": "tasten", "tasten": {k: dict(before.get(k, {})) for k in (2 * n - 1, 2 * n)}}
-                    for k in (2 * n - 1, 2 * n):
-                        self._actions[k] = user_input.get(f"taste_{k}", sender.REPORT)
-            self._programmed = sender.needs_programming(g, self._assignment)
-            return await self.async_step_uebernehmen()
-        # eNet targets: lamps and blinds – the blind actuator takes the rocker's key value (GBR) like a lamp
-        lamps = [SelectOptionDict(value=k.key, label=f"{k.enet_device['name']} K{k.nr} ({k.key})") for k in hub.all_channels]
-        actions = [SelectOptionDict(value=w, label=t) for w, t in sender.action_options(hub)]
-        own = [e.entity_id for e in er.async_entries_for_config_entry(er.async_get(self.hass), self.config_entry.entry_id)]
-        fields_ = {}
-        for n, art in self._kinds.items():
-            if art == "wippe":
-                now_ = [f"{z['ia']}/{z['ch']}" for z in old.get(n, {}).get("ziele", [])]
-                fields_[vol.Optional(f"lampen_{n}", default=now_)] = SelectSelector(
-                    SelectSelectorConfig(options=lamps, multiple=True))
-                # lamps of other integrations: HA switches/dims them, the bridge acknowledges the rocker
-                fields_[vol.Optional(f"ha_lampen_{n}", default=old.get(n, {}).get("ha_ziele", []))] = EntitySelector(
-                    EntitySelectorConfig(domain=["light", "switch"], multiple=True, exclude_entities=own))
-            elif art == "tasten":
-                for k in (2 * n - 1, 2 * n):
-                    fields_[vol.Required(f"taste_{k}", default=sender.key_action(hub, g, k))] = SelectSelector(
-                        SelectSelectorConfig(options=actions))
-        return self.async_show_form(step_id="details", data_schema=vol.Schema(fields_),
-                                    description_placeholders={"name": g["name"]})
-
-    async def _assign(self) -> None:
-        try:
-            self._programmed = await sender.change_assignment(self._hub(), self._device(), self._assignment, self._actions)
-        except BridgeError as err:
-            self._errors = str(err)
-
-    async def async_step_uebernehmen(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if self._job is None:
-            self._job = self.hass.async_create_task(self._assign(), "enet Sender belegen")
-        if not self._job.done():
-            return self.async_show_progress(step_id="uebernehmen", progress_task=self._job,
-                                            progress_action="programmieren" if self._programmed else "uebertragen")
-        return self.async_show_progress_done(next_step_id="belegt")
-
-    async def async_step_belegt(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)  # recreate key entities
-        g = self._device()
-        if self._errors:
-            return self.async_abort(reason="fehlgeschlagen", description_placeholders={"fehler": self._errors})
-        return self.async_abort(reason="belegt_programmiert" if self._programmed else "belegt",
-                                description_placeholders={"name": g["name"] if g else ""})
+        return await self.async_step_entfernen()
 
     async def async_step_entfernen(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         hub = self._hub()

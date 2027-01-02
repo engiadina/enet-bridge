@@ -157,13 +157,10 @@ TEXTS_NL: dict[str, str] = {
     "folge_esp_szenen": "- Lokale scènes van de bridge verliezen de opdracht: {liste}",
     "folge_szenen": "- Wordt uit de eNet-scènes verwijderd: {liste}",
     # --- Transmitter device page, bridge, scenes ------------------------------------------------------
-    "wippe_komplex": ("{name} wip {n} heeft meer dan tien lampen – wijzig dit alleen via “eNet → Configureren → "
-                      "Zender configureren”, anders gaan koppelingen verloren."),
     "akt_vorgemerkt": "– wijziging genoteerd, druk op “Zender programmeren” om haar toe te passen",
     "lampe_keine": "Geen",
     "lampe_ha": "{name} (HA)",
     "lampe_ha_eid": "{name} (HA, {eid})",
-    "lampe_mehrere": "Meerdere (via Configureren → Zender configureren)",
     "taste_fehler": "{name} toets {k}: {err}",
     "bridge_nicht_verbunden": "Bridge niet verbonden",
     "befehl_zu_lang": "Opdracht langer dan 512 bytes",
